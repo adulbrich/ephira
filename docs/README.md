@@ -22,8 +22,9 @@ The rest of this file is about the website.
 - [tailwindcss](https://tailwindcss.com/)
 - [tailwind typography](https://github.com/tailwindlabs/tailwindcss-typography)
 
-The site is `output: "static"` with no adapter: Vercel serves `dist/` as plain
-files. `@astrojs/vercel` would add nothing but packages with open advisories.
+The site is `output: "static"` with no adapter: Vercel's Astro preset, set in
+`vercel.json`, serves `dist/` as plain files. The site needs nothing that
+`@astrojs/vercel` adds, and it brings in packages with open advisories.
 
 `npm audit` still reports advisories that no upgrade clears: `domutils` and
 `css-what` (through `astro` → `svgo`) and `postcss-selector-parser` (through
