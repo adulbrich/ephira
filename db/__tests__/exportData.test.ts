@@ -12,7 +12,10 @@ import { getMedication, insertMedication } from "@/db/operations/medications";
 import { insertMedicationEntry } from "@/db/operations/medicationEntries";
 import { upsertPregnancyDay } from "@/db/operations/pregnancyDays";
 import { insertPregnancyAppointment } from "@/db/operations/pregnancyAppointments";
-import { pregnancyDays } from "@/db/schema";
+import { insertSetting } from "@/db/operations/settings";
+import { savePregnancyAnchor } from "@/db/pregnancyAnchor";
+import { SettingsKeys } from "@/constants/Settings";
+import { moodEntries, pregnancyDays } from "@/db/schema";
 import { toCsv, toJson } from "@/services/exportRows";
 
 jest.mock("@/db/operations/setup", () =>
@@ -265,5 +268,206 @@ describe("a pregnancy day whose stored list cannot be read", () => {
       "2026-10-01": { kicks: 3, symptoms: [], moods: [] },
       "2026-10-02": { symptoms: ["Nausea"], moods: [], notes: "ok" },
     });
+  });
+});
+
+describe("an export from a phone with a Pregnancy Anchor", () => {
+  const anchor = { startDateIso: "2026-08-15", gestationOffsetDays: 40 };
+  const anchorJson = { start_date: "2026-08-15", gestation_offset_days: 40 };
+
+  it("files it in the JSON under its start date, so every key stays a date", async () => {
+    await seedCycleDays();
+    await savePregnancyAnchor(anchor);
+
+    expect(toJson(await exported())).toBe(
+      JSON.stringify(
+        {
+          ...cycleDaysJson,
+          "2026-08-15": { date: "2026-08-15", pregnancy_anchor: anchorJson },
+        },
+        null,
+        2,
+      ),
+    );
+  });
+
+  it("adds it to whatever else that date holds", async () => {
+    await insertDay("2026-08-15", 1, checkedOn);
+    await upsertPregnancyDay("2026-08-15", 2);
+    await savePregnancyAnchor(anchor);
+
+    expect(JSON.parse(toJson(await exported()))).toEqual({
+      "2026-08-15": {
+        ...cycleDaysJson["2026-07-30"],
+        date: "2026-08-15",
+        pregnancy: { kicks: 2, symptoms: [], moods: [] },
+        pregnancy_anchor: anchorJson,
+      },
+    });
+  });
+
+  it("gives it two CSV columns, filled on that date alone", async () => {
+    await seedCycleDays();
+    await savePregnancyAnchor(anchor);
+
+    expect(toCsv(await exported()).split("\n")).toEqual([
+      `${cycleCsvHeader},pregnancy_anchor.start_date,pregnancy_anchor.gestation_offset_days`,
+      ...cycleCsvRows.map((row) => `${row},,`),
+      "2026-08-15,,,,,,,,,2026-08-15,40",
+    ]);
+  });
+
+  it("writes an offset of 0, which is what a last period answer stores", async () => {
+    await savePregnancyAnchor({ ...anchor, gestationOffsetDays: 0 });
+    const data = await exported();
+
+    expect(JSON.parse(toJson(data))["2026-08-15"].pregnancy_anchor).toEqual({
+      start_date: "2026-08-15",
+      gestation_offset_days: 0,
+    });
+    expect(toCsv(data)).toMatch(/,2026-08-15,0$/);
+  });
+
+  it("writes the offset the app reads when the stored one is unusable", async () => {
+    // Every screen counts from the default there, so a raw "abc" would restore
+    // a different pregnancy from the one the user was shown.
+    await insertSetting(SettingsKeys.pregnancyStartDate, "2026-08-15");
+    await insertSetting(SettingsKeys.pregnancyGestationOffsetDays, "abc");
+
+    expect((await exported()).pregnancyAnchor).toEqual({
+      startDateIso: "2026-08-15",
+      gestationOffsetDays: 14,
+    });
+  });
+
+  it("writes nothing for an offset with no start date", async () => {
+    await seedCycleDays();
+    await insertSetting(SettingsKeys.pregnancyStartDate, "");
+    await insertSetting(SettingsKeys.pregnancyGestationOffsetDays, "40");
+
+    expect(toJson(await exported())).toBe(
+      JSON.stringify(cycleDaysJson, null, 2),
+    );
+  });
+});
+
+describe("an export from a phone with cycle markers, intercourse and entry detail", () => {
+  beforeEach(async () => {
+    await insertMood("Happy", true);
+    await insertMood("Calm", true);
+    await insertSymptom("Cramps", true);
+    await insertMedication("Ibuprofen", true, "medication", "200 mg");
+    await insertMedication("Pill", true, "birth control", "35 mcg");
+
+    await insertDay("2026-08-01", 3, checkedOn, "", true, false, true);
+    await insertDay("2026-08-02", 1, checkedOn, "", false, true, false);
+    await insertDay("2026-08-03", 1, checkedOn, "", false, false, false);
+
+    const aug1 = await idOf(getDay("2026-08-01"));
+    const aug2 = await idOf(getDay("2026-08-02"));
+    const happy = await idOf(getMood("Happy"));
+    await insertMoodEntry(aug1, happy, 3, 'said "ok", then left');
+    await insertMoodEntry(aug1, await idOf(getMood("Calm")));
+    await insertMoodEntry(aug2, happy);
+    await insertSymptomEntry(
+      aug1,
+      await idOf(getSymptom("Cramps")),
+      undefined,
+      "=HYPERLINK(1)",
+    );
+    await insertMedicationEntry(aug1, await idOf(getMedication("Ibuprofen")));
+    await insertMedicationEntry(
+      aug1,
+      await idOf(getMedication("Pill")),
+      "21:00",
+      "with food",
+    );
+  });
+
+  it("carries all of it in the JSON, and no key on a Day without it", async () => {
+    expect(toJson(await exported())).toBe(
+      JSON.stringify(
+        {
+          "2026-08-01": {
+            date: "2026-08-01",
+            flow_intensity: 3,
+            notes: "",
+            // Still names alone, as every file so far has them.
+            moods: ["Happy", "Calm"],
+            symptoms: ["Cramps"],
+            medications: [{ name: "Ibuprofen", dose: "200 mg" }],
+            birth_control: [
+              {
+                name: "Pill",
+                time_taken: "21:00",
+                notes: "with food",
+                dose: "35 mcg",
+              },
+            ],
+            is_cycle_start: true,
+            intercourse: true,
+            mood_details: [
+              { name: "Happy", intensity: 3, notes: 'said "ok", then left' },
+            ],
+            symptom_details: [{ name: "Cramps", notes: "=HYPERLINK(1)" }],
+          },
+          "2026-08-02": {
+            date: "2026-08-02",
+            flow_intensity: 1,
+            notes: "",
+            moods: ["Happy"],
+            symptoms: [],
+            medications: [],
+            birth_control: [],
+            is_cycle_end: true,
+          },
+          "2026-08-03": {
+            date: "2026-08-03",
+            flow_intensity: 1,
+            notes: "",
+            moods: [],
+            symptoms: [],
+            medications: [],
+            birth_control: [],
+          },
+        },
+        null,
+        2,
+      ),
+    );
+  });
+
+  it("carries all of it in the CSV, with a column only for what is there", async () => {
+    // No mood.Calm.intensity or symptom.Cramps.intensity: nothing recorded one.
+    expect(toCsv(await exported()).split("\n")).toEqual([
+      "Date,Flow Intensity,Notes,Cycle Start,Cycle End,Intercourse,symptom.Cramps,symptom.Cramps.notes,mood.Happy,mood.Happy.intensity,mood.Happy.notes,mood.Calm,medication.Ibuprofen,medication.Ibuprofen.dose,birth_control.Pill,birth_control.Pill.notes",
+      `2026-08-01,3,"",x,,x,x,"'=HYPERLINK(1)",x,3,"said ""ok"", then left",x,x,"200 mg",x,"Time: 21:00, Dose: 35 mcg, Notes: with food"`,
+      '2026-08-02,1,"",,x,,,,x,,,,,,,',
+      '2026-08-03,1,"",,,,,,,,,,,,,',
+    ]);
+  });
+});
+
+describe("detail on one of two rows for the same mood", () => {
+  it("is not lost to the row without any", async () => {
+    // mood_entries has no unique index, so nothing in the schema rules it out.
+    await insertMood("Happy", true);
+    await insertDay("2026-08-01", 1, checkedOn);
+    const day_id = await idOf(getDay("2026-08-01"));
+    const mood_id = await idOf(getMood("Happy"));
+    getTestDatabase()
+      .insert(moodEntries)
+      .values([
+        { day_id, mood_id },
+        { day_id, mood_id, intensity: 0 },
+      ])
+      .run();
+
+    const { dailyData } = await exported();
+
+    expect(dailyData["2026-08-01"].moods).toEqual(["Happy"]);
+    expect(dailyData["2026-08-01"].mood_details).toEqual([
+      { name: "Happy", intensity: 0 },
+    ]);
   });
 });

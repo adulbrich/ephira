@@ -133,6 +133,81 @@ describe("exportPDF", () => {
   });
 });
 
+describe("the Pregnancy Anchor in the PDF", () => {
+  const pregnancyAnchor = {
+    startDateIso: "2026-06-01",
+    gestationOffsetDays: 14,
+  };
+
+  it("prints both stored halves and the due date under the heading", async () => {
+    const [, pregnancy] = await pagesOfText({ ...data, pregnancyAnchor });
+
+    expect(pregnancy.split("\n").slice(0, 3)).toEqual([
+      "Pregnancy",
+      "Start date: June 1, 2026 (14 days pregnant)",
+      // 280 days from day zero, May 18.
+      "Due date: February 22, 2027",
+    ]);
+  });
+
+  it("is enough for the heading when no pregnancy day was logged", async () => {
+    const pages = await pagesOfText({
+      ...data,
+      pregnancyDays: {},
+      pregnancyAppointments: {},
+      pregnancyAnchor,
+    });
+
+    expect(pages).toHaveLength(2);
+    expect(pages[1]).toContain("Start date: June 1, 2026");
+  });
+});
+
+describe("what a cycle Day carries beyond flow, names and notes", () => {
+  const rowOf = async (more: Partial<ExportDayEntry>) => {
+    const [page] = await pagesOfText({
+      ...data,
+      dailyData: { "2026-06-01": { ...cycleDay, ...more } },
+    });
+    // Cells wrap, and each wrapped line is a draw of its own.
+    return page.split("\n").join(" ");
+  };
+
+  it("prints the cycle markers with the flow", async () => {
+    expect(await rowOf({ is_cycle_start: true, is_cycle_end: true })).toContain(
+      "Medium (cycle start) (cycle end) Sad",
+    );
+  });
+
+  it("prints intercourse ahead of the notes", async () => {
+    expect(await rowOf({ intercourse: true })).toContain(
+      "Intercourse: yes; cramps all day",
+    );
+    expect(await rowOf({ intercourse: true, notes: "" })).toMatch(
+      /Intercourse: yes(?!;)/,
+    );
+  });
+
+  it("prints the detail after the name it belongs to", async () => {
+    const row = await rowOf({
+      moods: ["Sad", "Calm"],
+      mood_details: [{ name: "Calm", intensity: 0, notes: "late" }],
+      symptom_details: [{ name: "Cramps", notes: "left side" }],
+      medications: [{ name: "Ibuprofen", dose: "200 mg" }],
+    });
+
+    expect(row).toContain("Sad, Calm (Intensity: 0, Notes: late)");
+    expect(row).toContain("Cramps (Notes: left side)");
+    expect(row).toContain("Ibuprofen (Dose: 200 mg)");
+  });
+
+  it("prints a Day without any of it as it was", async () => {
+    expect(await rowOf({})).toContain(
+      "Medium Sad Cramps Ibuprofen cramps all day",
+    );
+  });
+});
+
 describe("text the PDF's font cannot draw", () => {
   it("is replaced rather than failing the whole export", async () => {
     // Helvetica draws WinAnsi only. One emoji in a note used to make pdf-lib

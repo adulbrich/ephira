@@ -1,7 +1,9 @@
 import {
+  anchorLines,
   appointmentDetail,
   birthControlDetail,
   csvField,
+  csvText,
   dayLabel,
   groupEntriesByMonth,
   monthLabel,
@@ -75,6 +77,34 @@ describe("csvField", () => {
   });
 });
 
+describe("csvText", () => {
+  it.each([
+    "=1+1",
+    "+1",
+    "-1",
+    "@SUM(A1)",
+    "\t=1+1",
+    "\r=1+1",
+    " =1+1",
+    "＝1+1",
+  ])("puts an apostrophe before %j, which a spreadsheet would run", (text) => {
+    expect(csvText(text)).toBe(`"'${text}"`);
+  });
+
+  it("still escapes the quotes in a formula", () => {
+    expect(csvText('=HYPERLINK("x")')).toBe('"\'=HYPERLINK(""x"")"');
+  });
+
+  it("leaves other text as written", () => {
+    expect(csvText("worse - then better")).toBe('"worse - then better"');
+  });
+
+  it("leaves a cell with no text blank", () => {
+    expect(csvText(undefined)).toBe("");
+    expect(csvText("")).toBe("");
+  });
+});
+
 describe("birthControlDetail", () => {
   it("gives the time when only a time is recorded", () => {
     expect(birthControlDetail({ name: "Pill", time_taken: "08:00" })).toBe(
@@ -98,7 +128,18 @@ describe("birthControlDetail", () => {
     ).toBe("Time: 08:00, Notes: with food");
   });
 
-  it("is empty when neither is recorded", () => {
+  it("puts the dose between the time and the notes", () => {
+    expect(
+      birthControlDetail({
+        name: "Pill",
+        time_taken: "08:00",
+        dose: "35 mcg",
+        notes: "with food",
+      }),
+    ).toBe("Time: 08:00, Dose: 35 mcg, Notes: with food");
+  });
+
+  it("is empty when nothing is recorded", () => {
     expect(birthControlDetail({ name: "Pill" })).toBe("");
   });
 });
@@ -462,5 +503,28 @@ describe("dayLabel", () => {
   it("writes the day in English when the font cannot draw the phone's", () => {
     // An Arabic phone writes the weekday in Arabic script.
     expect(dayLabel("2026-08-01", nothing)).toBe("01 Sat");
+  });
+});
+
+describe("anchorLines", () => {
+  it("gives the start date with its offset, then the due date", () => {
+    expect(
+      anchorLines(
+        { startDateIso: "2026-03-01", gestationOffsetDays: 0 },
+        anything,
+      ),
+    ).toEqual([
+      "Start date: March 1, 2026 (0 days pregnant)",
+      "Due date: December 6, 2026",
+    ]);
+  });
+
+  it("counts one day as a day", () => {
+    const [start] = anchorLines(
+      { startDateIso: "2026-03-01", gestationOffsetDays: 1 },
+      anything,
+    );
+
+    expect(start).toBe("Start date: March 1, 2026 (1 day pregnant)");
   });
 });
