@@ -1,4 +1,9 @@
-import { getToday, onReturnOnNewDay, subscribeToToday } from "@/services/today";
+import {
+  getToday,
+  isToday,
+  onReturnOnNewDay,
+  subscribeToToday,
+} from "@/services/today";
 import { formatAsISODate } from "@/utils/dates";
 import { recordAppState } from "@/__tests__/helpers/appState";
 
@@ -133,16 +138,29 @@ describe("subscribeToToday", () => {
 });
 
 describe("onReturnOnNewDay", () => {
-  it("says which day the app was left on", async () => {
+  it("tells of a return the next day", async () => {
     const listener = jest.fn();
     const stop = onReturnOnNewDay(listener);
 
     await app.leaveUntil(NEXT_MORNING);
 
     expect(listener).toHaveBeenCalledTimes(1);
-    expect(listener).toHaveBeenCalledWith("2026-05-04");
     stop();
     expect(app.listenerCount()).toBe(0);
+  });
+
+  it("tells once for each time the app was left", async () => {
+    const listener = jest.fn();
+    const stop = onReturnOnNewDay(listener);
+    await app.leaveUntil(NEXT_MORNING);
+
+    // The next midnight passes with the app open.
+    await app.moveTo("inactive");
+    jest.setSystemTime(new Date(2026, 4, 6, 0, 5));
+    await app.moveTo("active");
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    stop();
   });
 
   it("is silent on a return the same day", async () => {
@@ -167,4 +185,12 @@ describe("onReturnOnNewDay", () => {
     expect(listener).not.toHaveBeenCalled();
     stop();
   });
+});
+
+it("isToday follows the clock", () => {
+  expect(isToday("2026-05-04")).toBe(true);
+  jest.setSystemTime(NEXT_MORNING);
+  expect(isToday("2026-05-04")).toBe(false);
+  expect(isToday("2026-05-05")).toBe(true);
+  expect(isToday("")).toBe(false);
 });

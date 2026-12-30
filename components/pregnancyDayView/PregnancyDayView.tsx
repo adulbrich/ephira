@@ -92,8 +92,8 @@ export default function PregnancyDayView() {
     saveRef.current = save;
   }, [save]);
 
-  // Flush, not cancel, when the date moves on: the pending edit belongs to the
-  // day that is closing. Declared before the debounce, whose cleanup drops the
+  // Flush, not cancel, when the date moves on or the view goes: the pending edit
+  // belongs to the day that is closing. Declared before the debounce, whose cleanup drops the
   // timer; saveRef still holds that day's save, since cleanups run first.
   useEffect(() => {
     return () => {

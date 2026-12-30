@@ -38,7 +38,15 @@ jest.mock("@/hooks/useLoggedDaysLive", () => ({
 }));
 
 // The month grid is the library's; what this screen decides is what it is given.
-jest.mock("react-native-calendars", () => ({ Calendar: jest.fn(() => null) }));
+const mockMounts = { count: 0 };
+jest.mock("react-native-calendars", () => ({
+  Calendar: jest.fn(() => {
+    jest.requireActual("react").useEffect(() => {
+      mockMounts.count++;
+    }, []);
+    return null;
+  }),
+}));
 jest.mock("@/hooks/usePregnancyMarkedDates", () => ({
   usePregnancyMarkedDates: () => ({ markedDates: {} }),
 }));
@@ -186,8 +194,11 @@ describe("on a new day (#422)", () => {
     });
 
     it("moves to the new day if it was on today when the app was left", async () => {
+      const mounts = mockMounts.count;
       await app.leaveUntil(NEXT_MORNING);
       expect(selectedDate()).toBe("2026-05-05");
+      // The library picks the month it shows as it mounts.
+      expect(mockMounts.count).toBe(mounts + 1);
     });
 
     it("stays on another day the user picked", async () => {
@@ -204,6 +215,18 @@ describe("on a new day (#422)", () => {
       // Nor does a trip to another app after midnight move it.
       await app.leaveUntil(new Date(2026, 4, 5, 0, 10));
       expect(selectedDate()).toBe("2026-05-04");
+    });
+
+    it("moves on after a day away, even if midnight had passed before", async () => {
+      jest.setSystemTime(AFTER_MIDNIGHT);
+      await app.leaveUntil(new Date(2026, 4, 6, 8, 0));
+      expect(selectedDate()).toBe("2026-05-06");
+    });
+
+    it("stays on yesterday if the user picked it as yesterday", async () => {
+      await press("2026-05-03");
+      await app.leaveUntil(NEXT_MORNING);
+      expect(selectedDate()).toBe("2026-05-03");
     });
 
     it("is the new day when the tab is opened again", async () => {

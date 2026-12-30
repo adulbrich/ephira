@@ -36,6 +36,12 @@ export function recordAppState() {
   };
 }
 
+/** Lets the reads a render starts land, however many of them it chains. */
+export const settle = () =>
+  act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 30));
+  });
+
 /**
  * Fakes the clock and leaves the timers real, so promises, `waitFor` and the
  * database run as they do elsewhere. Undo with `jest.useRealTimers()`.

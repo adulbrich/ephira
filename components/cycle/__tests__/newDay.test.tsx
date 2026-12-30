@@ -15,7 +15,7 @@ import CycleScreen from "@/app/(tabs)/cycle";
 import HomeScreen from "@/app/(tabs)/index";
 import { SettingsKeys } from "@/constants/Settings";
 import { seedCatalogueOnce } from "@/db/database";
-import { insertDay } from "@/db/operations/days";
+import * as days from "@/db/operations/days";
 import { insertSetting } from "@/db/operations/settings";
 import { refreshPredictions } from "@/services/cyclePredictions";
 import {
@@ -25,7 +25,7 @@ import {
   usePredictionChoice,
 } from "@/stores/calendar-storage";
 import { addDays, formatAsISODate } from "@/utils/dates";
-import { recordAppState, setClock } from "@/__tests__/helpers/appState";
+import { recordAppState, setClock, settle } from "@/__tests__/helpers/appState";
 import { resetTestDatabase } from "@/__tests__/helpers/testDatabase";
 
 jest.mock("@/db/operations/setup", () =>
@@ -69,12 +69,6 @@ const referenceDays = () =>
     .mocked(refreshPredictions)
     .mock.calls.map(([referenceDay]) => formatAsISODate(referenceDay));
 
-/** Lets the reads a screen starts land, however many it chains. */
-const settle = () =>
-  act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  });
-
 let app: ReturnType<typeof recordAppState>;
 
 beforeEach(async () => {
@@ -90,7 +84,7 @@ beforeEach(async () => {
   // fifteenth day.
   for (const start of [new Date(2026, 2, 23), new Date(2026, 3, 20)]) {
     for (const day of [0, 1, 2, 3]) {
-      await insertDay(formatAsISODate(addDays(start, day)), 3, start);
+      await days.insertDay(formatAsISODate(addDays(start, day)), 3, start);
     }
   }
 });
@@ -138,6 +132,38 @@ describe("Quick Birth Control", () => {
   });
 });
 
+it("does not take a late answer about yesterday for today's", async () => {
+  await seedCatalogueOnce();
+  await insertSetting(SettingsKeys.activeBirthControlType, "Pill");
+  await render(<HomeScreen />, { wrapper: PaperProvider });
+  await screen.findByText("Quick Birth Control");
+  await fireEvent.press(screen.getByTestId("button"));
+  await screen.findByText("Pill logged today!");
+
+  // A read for the evening that is still open when the morning one lands.
+  const read = days.getDay;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  jest.spyOn(days, "getDay").mockImplementationOnce(async (date) => {
+    await held;
+    return read(date);
+  });
+  await act(async () =>
+    useDatabaseChangeNotifier.getState().setDatabaseChange("another save"),
+  );
+  await app.leaveUntil(NEXT_MORNING);
+  await waitFor(() =>
+    expect(screen.queryByText("Pill logged today!")).toBeNull(),
+  );
+
+  release();
+  await settle();
+
+  expect(screen.queryByText("Pill logged today!")).toBeNull();
+});
+
 describe.each([
   ["Home", HomeScreen],
   ["Cycle", CycleScreen],
@@ -174,6 +200,17 @@ describe.each([
     expect(onRender).not.toHaveBeenCalled();
     expect(refreshPredictions).not.toHaveBeenCalled();
   });
+});
+
+it("moves on at midnight with the app open", async () => {
+  // Timers are real here: this one has a tenth of a second to run.
+  jest.setSystemTime(new Date(2026, 4, 4, 23, 59, 59, 900));
+  await render(<CycleScreen />, { wrapper: PaperProvider });
+  expect(await screen.findByText("Day 15")).toBeOnTheScreen();
+
+  jest.setSystemTime(new Date(2026, 4, 5));
+
+  expect(await screen.findByText("Day 16")).toBeOnTheScreen();
 });
 
 it("moves the Cycle day and the upcoming week on", async () => {

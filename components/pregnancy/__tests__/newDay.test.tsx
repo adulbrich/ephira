@@ -1,7 +1,13 @@
 /**
  * Pregnancy mode reopened on another day than it was left on (#422).
  */
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react-native";
 import { Profiler } from "react";
 import { PaperProvider } from "react-native-paper";
 import PregnancyHome from "@/app/(pregnancy-tabs)/index";
@@ -108,14 +114,49 @@ it("opens setup on the new day's answers, so saving them moves nothing", async (
   expect(dueDate(after)).toEqual(dueDate(before));
 });
 
-it("keeps an answer in progress when the day changes under it", async () => {
-  await render(<PregnancyHome />, { wrapper: PaperProvider });
-  await screen.findByText("Week 10 • Day 7");
-  await fireEvent.press(screen.getByText("Edit Pregnancy Start"));
-  expect(screen.getByText("Set up Pregnancy Progress")).toBeOnTheScreen();
+describe("with setup open when the day changes", () => {
+  const openSetup = async () => {
+    await render(<PregnancyHome />, { wrapper: PaperProvider });
+    await screen.findByText("Week 10 • Day 7");
+    await fireEvent.press(screen.getByText("Edit Pregnancy Start"));
+    await fireEvent.press(screen.getByText("I know how far along I am"));
+  };
+  /** The plus button under Days. */
+  const addDay = () => fireEvent.press(screen.getAllByTestId("icon-button")[3]);
 
-  await app.leaveUntil(NEXT_MORNING);
+  it("saves the week it was opened on as that day's", async () => {
+    await openSetup();
 
-  expect(await screen.findByText("Week 11 • Day 1")).toBeOnTheScreen();
-  expect(screen.getByText("Set up Pregnancy Progress")).toBeOnTheScreen();
+    await app.leaveUntil(NEXT_MORNING);
+    expect(await screen.findByText("Week 11 • Day 1")).toBeOnTheScreen();
+    expect(screen.getByText("Set up Pregnancy Progress")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText("Save"));
+
+    await waitFor(() =>
+      expect(screen.queryByText("Set up Pregnancy Progress")).toBeNull(),
+    );
+    expect(screen.getByText("Week 11 • Day 1")).toBeOnTheScreen();
+  });
+
+  it("saves a week changed on the new day as the new day's", async () => {
+    await savePregnancyAnchor({
+      startDateIso: "2026-02-25",
+      gestationOffsetDays: 0,
+    });
+    await render(<PregnancyHome />, { wrapper: PaperProvider });
+    await screen.findByText("Week 10 • Day 6");
+    await fireEvent.press(screen.getByText("Edit Pregnancy Start"));
+    await fireEvent.press(screen.getByText("I know how far along I am"));
+
+    await app.leaveUntil(NEXT_MORNING);
+    expect(await screen.findByText("Week 10 • Day 7")).toBeOnTheScreen();
+    // From 10 weeks and 5 days to 10 and 6, which is what Home says today is.
+    await addDay();
+    await fireEvent.press(screen.getByText("Save"));
+
+    await waitFor(() =>
+      expect(screen.queryByText("Set up Pregnancy Progress")).toBeNull(),
+    );
+    expect(screen.getByText("Week 10 • Day 7")).toBeOnTheScreen();
+  });
 });

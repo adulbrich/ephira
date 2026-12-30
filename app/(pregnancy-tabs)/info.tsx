@@ -18,7 +18,10 @@ import {
 } from "@/constants/Pregnancy";
 import { useToday } from "@/hooks/useToday";
 import { gestationalAge } from "@/utils/pregnancyDates";
-import { loadPregnancyAnchor } from "@/db/pregnancyAnchor";
+import {
+  loadPregnancyAnchor,
+  type StoredPregnancyAnchor,
+} from "@/db/pregnancyAnchor";
 
 // The idea here is that this tab will eventually be up to date with whatever week the user is at
 // Placeholder is week 5, but by the end of pregnancy tracking implementation, this tab *should* be providing information accurate
@@ -184,9 +187,7 @@ function SourcesCard() {
 export default function PregnancyInfo() {
   const theme = useTheme();
   const today = useToday();
-  const [anchor, setAnchor] = useState<Awaited<
-    ReturnType<typeof loadPregnancyAnchor>
-  > | null>(null);
+  const [anchor, setAnchor] = useState<StoredPregnancyAnchor | null>(null);
 
   const loadAnchor = useCallback(async () => {
     // One reading of the stored anchor, validated. This used to be

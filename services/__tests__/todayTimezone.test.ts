@@ -2,7 +2,7 @@
  * @jest-environment ./__tests__/helpers/timeZoneEnvironment.js
  */
 import { getToday, onReturnOnNewDay, subscribeToToday } from "@/services/today";
-import { formatAsISODate } from "@/utils/dates";
+import { formatAsISODate, startOfLocalDay } from "@/utils/dates";
 import { recordAppState } from "@/__tests__/helpers/appState";
 
 /**
@@ -16,7 +16,10 @@ declare const setTimeZone: (zone: string) => void;
 const at = (instant: string) => jest.useFakeTimers({ now: new Date(instant) });
 const today = () => formatAsISODate(getToday());
 
-afterEach(() => jest.useRealTimers());
+afterEach(() => {
+  jest.useRealTimers();
+  jest.restoreAllMocks();
+});
 
 it("goes back a day flying west", () => {
   setTimeZone("Europe/Berlin");
@@ -40,17 +43,24 @@ it("goes on a day flying east", () => {
   expect(today()).toBe("2026-05-05");
 });
 
-it("still reads as today when only the zone moved", () => {
-  setTimeZone("Europe/Berlin");
-  at("2026-05-04T16:00:00Z");
-  expect(today()).toBe("2026-05-04");
+it.each([
+  ["Europe/Berlin", "America/New_York", 12],
+  ["America/New_York", "Europe/Berlin", 18],
+])(
+  "moves midnight when the zone goes from %s to %s and the date stays",
+  (from, to, hour) => {
+    setTimeZone(from);
+    at("2026-05-04T16:00:00Z");
+    expect(today()).toBe("2026-05-04");
 
-  setTimeZone("America/New_York");
-  expect(new Date().getHours()).toBe(12);
-  expect(today()).toBe("2026-05-04");
-});
+    setTimeZone(to);
+    expect(new Date().getHours()).toBe(hour);
+    expect(today()).toBe("2026-05-04");
+    expect(getToday()).toEqual(startOfLocalDay());
+  },
+);
 
-it("reports the date the app was left on as it read there", async () => {
+it("takes a return in a zone where the date is another for a new day", async () => {
   setTimeZone("Europe/Berlin");
   at("2026-05-05T01:00:00Z");
   const app = recordAppState();
@@ -62,9 +72,8 @@ it("reports the date the app was left on as it read there", async () => {
   expect(new Date().getHours()).toBe(18);
   await app.moveTo("active");
 
-  expect(listener).toHaveBeenCalledWith("2026-05-05");
+  expect(listener).toHaveBeenCalledTimes(1);
   stop();
-  jest.restoreAllMocks();
 });
 
 it("finds midnight the day after a day that had none", () => {

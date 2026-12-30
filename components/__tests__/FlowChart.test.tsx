@@ -4,7 +4,7 @@ import { withTiming } from "react-native-reanimated";
 import FlowChart from "@/components/FlowChart";
 import { flowRing } from "@/services/flowRing";
 import { useData } from "@/stores/calendar-storage";
-import { recordAppState, setClock } from "@/__tests__/helpers/appState";
+import { recordAppState, setClock, settle } from "@/__tests__/helpers/appState";
 
 jest.mock("@/db/operations/setup", () => ({
   getDatabase: jest.fn(),
@@ -38,7 +38,6 @@ const markerAngle = () => {
 };
 /** The ring is drawn text, which `getByText` does not see. */
 const drawn = () => JSON.stringify(screen.toJSON());
-const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
 
 let app: ReturnType<typeof recordAppState>;
 
@@ -73,6 +72,16 @@ it("does not replay the marker on a return the same day", async () => {
   jest.mocked(withTiming).mockClear();
 
   await app.leaveUntil(new Date(2026, 4, 4, 22, 30));
+  await settle();
+
+  expect(withTiming).not.toHaveBeenCalled();
+});
+
+it("does not move a marker that is gone", async () => {
+  const { unmount } = await render(<FlowChart />, { wrapper: PaperProvider });
+  await unmount();
+  jest.mocked(withTiming).mockClear();
+
   await settle();
 
   expect(withTiming).not.toHaveBeenCalled();

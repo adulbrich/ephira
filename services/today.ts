@@ -25,6 +25,9 @@ export function getToday(): Date {
   return today;
 }
 
+export const isToday = (date: string): boolean =>
+  date === formatAsISODate(getToday());
+
 const listeners = new Set<() => void>();
 let stopWatching: (() => void) | null = null;
 
@@ -84,15 +87,13 @@ function watchTheDay(): () => void {
 
 /**
  * Calls `listener` when the app comes back from the background on another day
- * than it was left on, with the date it was left on.
+ * than it was left on.
  *
  * For what should follow the day only when the user was away. Midnight passing
  * with the app open is not that, and neither is `inactive`, which iOS reports
  * for Control Center without the app being left.
  */
-export function onReturnOnNewDay(
-  listener: (leftOn: string) => void,
-): () => void {
+export function onReturnOnNewDay(listener: () => void): () => void {
   // Written down on the way out: a Date for that midnight can read as another
   // day once the time zone has changed.
   let leftOn: string | null = null;
@@ -101,9 +102,9 @@ export function onReturnOnNewDay(
     if (state === "background") {
       leftOn = formatAsISODate(getToday());
     } else if (state === "active" && leftOn) {
-      const date = leftOn;
+      const returnedOnNewDay = formatAsISODate(getToday()) !== leftOn;
       leftOn = null;
-      if (formatAsISODate(getToday()) !== date) listener(date);
+      if (returnedOnNewDay) listener();
     }
   });
 
