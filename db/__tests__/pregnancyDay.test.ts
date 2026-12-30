@@ -341,6 +341,18 @@ describe("an edit made while a save is running", () => {
     expect(await reopening).toEqual(aDay({ kicks: 2 }));
   });
 
+  it("is in a day opened again while queued behind another day's save", async () => {
+    const { saver, release } = await saverWithSaveRunning();
+
+    await saver.open(OTHER_DATE);
+    saver.schedule(aDay({ date: OTHER_DATE, kicks: 6 }));
+    const reopening = saver.open(OTHER_DATE);
+    await jest.advanceTimersByTimeAsync(0);
+    release();
+
+    expect(await reopening).toEqual(aDay({ date: OTHER_DATE, kicks: 6 }));
+  });
+
   it("is still written when that save fails", async () => {
     const { saver, release, running } = await saverWithSaveRunning();
 
@@ -371,4 +383,45 @@ it("reports a failed save once, and saves the same edit when made again", async 
 
   expect((await again).status).toBe("saved");
   expect(await storedKicks()).toBe(1);
+});
+
+describe("two savers", () => {
+  it("each keep their own day open", async () => {
+    const one = await openSaver();
+    const other = await openSaver();
+    other.close();
+
+    const edited = one.schedule(aDay({ kicks: 1 }));
+    await outlastDebounce();
+
+    expect((await edited).status).toBe("saved");
+    expect(await storedKicks()).toBe(1);
+  });
+
+  it("write one at a time, and one reads what the other owed", async () => {
+    // The app lock closes the view and unlocking opens another.
+    const one = await openSaver();
+    const release = holdNextSave();
+    one.schedule(aDay({ kicks: 1 }));
+    await outlastDebounce();
+    one.schedule(aDay({ kicks: 2 }));
+    one.close();
+
+    const opening = createPregnancyDaySaver().open(DATE);
+    await jest.advanceTimersByTimeAsync(0);
+    expect(writtenKicks()).toEqual([1]);
+    release();
+
+    expect(await opening).toEqual(aDay({ kicks: 2 }));
+  });
+
+  it("write an edit still resting before the other reads its day", async () => {
+    const one = await openSaver();
+    const edited = one.schedule(aDay({ kicks: 1 }));
+
+    expect(await createPregnancyDaySaver().open(DATE)).toEqual(
+      aDay({ kicks: 1 }),
+    );
+    expect((await edited).status).toBe("saved");
+  });
 });

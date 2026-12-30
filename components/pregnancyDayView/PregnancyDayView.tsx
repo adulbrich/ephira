@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { View, StyleSheet } from "react-native";
 import { List, Text, Divider, useTheme } from "react-native-paper";
 import { getPregnancyAppointmentsForDate } from "@/db/database";
-import { pregnancyDaySaver } from "@/db/pregnancyDay";
+import { createPregnancyDaySaver } from "@/db/pregnancyDay";
 import {
   usePregnancySelectedDate,
   usePregnancyAppointments,
@@ -37,10 +37,13 @@ export default function PregnancyDayView() {
   const [saveMessageVisible, setSaveMessageVisible] = useState(false);
   const [saveMessageContent, setSaveMessageContent] = useState<string[]>([]);
 
+  // Everything about when and how a day is written lives in db/pregnancyDay.ts.
+  const [saver] = useState(createPregnancyDaySaver);
+
   // Opening a day saves an edit still waiting on the one before it.
   useEffect(() => {
     const open = async () => {
-      const day = await pregnancyDaySaver.open(date);
+      const day = await saver.open(date);
       if (!day) return;
       setKicks(day.kicks);
       setSymptoms(day.symptoms);
@@ -55,6 +58,7 @@ export default function PregnancyDayView() {
 
     if (date) open();
   }, [
+    saver,
     date,
     setKicks,
     setSymptoms,
@@ -67,7 +71,7 @@ export default function PregnancyDayView() {
   // On a change of date this runs with the last day's contents under the new
   // date. The saver takes nothing for a day that has not loaded.
   useEffect(() => {
-    pregnancyDaySaver
+    saver
       .schedule({ date, kicks, symptoms, moods, notes })
       .then(({ status }) => {
         if (status === "saved") {
@@ -78,9 +82,9 @@ export default function PregnancyDayView() {
           setSaveMessageVisible(true);
         }
       });
-  }, [date, kicks, symptoms, moods, notes]);
+  }, [saver, date, kicks, symptoms, moods, notes]);
 
-  useEffect(() => () => pregnancyDaySaver.close(), []);
+  useEffect(() => () => saver.close(), [saver]);
 
   return (
     <View style={{ backgroundColor: theme.colors.background }}>

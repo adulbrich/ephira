@@ -77,6 +77,22 @@ it("writes nothing for a day that was only looked at", async () => {
   expect(await getPregnancyDay("2026-05-04")).toBeFalsy();
 });
 
+it("still saves edits after a second view on the same day has closed", async () => {
+  // Replaying the walkthrough and switching modes and back can leave two
+  // pregnancy calendars mounted, one under the other.
+  usePregnancySelectedDate.getState().setDate("2026-05-04");
+  await render(<PregnancyDayView />, { wrapper: PaperProvider });
+  await settle();
+  const second = await render(<PregnancyDayView />, { wrapper: PaperProvider });
+  await settle();
+  await second.unmount();
+
+  await setKicks(3);
+  await outlastDebounce();
+
+  expect((await getPregnancyDay("2026-05-04"))?.kicks).toBe(3);
+});
+
 describe("an edit made while an earlier save is still running", () => {
   /** Opens 2026-05-04 and leaves its first save, of one kick, running. */
   async function openWithSaveRunning() {
