@@ -8,6 +8,7 @@ import {
 } from "@/db/preferences";
 import { getSetting, insertSetting } from "@/db/operations/settings";
 import * as settingsOperations from "@/db/operations/settings";
+import { PREDICTION_FILTER } from "@/db/selectedFilters";
 import { SettingsKeys, TRACKING_MODES } from "@/constants/Settings";
 import { resetTestDatabase } from "@/__tests__/helpers/testDatabase";
 
@@ -70,6 +71,16 @@ describe("loadCalendarFilters", () => {
     expect((await getSetting(SettingsKeys.calendarFilters))?.value).toBe(
       JSON.stringify(DEFAULT_CALENDAR_FILTERS),
     );
+  });
+
+  it("has a new install's calendar draw Predictions", async () => {
+    // Issue #316: the choice was on and the filter was missing, so the
+    // calendar drew no forecast until the user found the filter dialog.
+    expect(await loadCalendarFilters()).toEqual([
+      "Flow",
+      "Any Birth Control",
+      PREDICTION_FILTER,
+    ]);
   });
 
   it("keeps an empty selection, which is a choice and not an absence", async () => {

@@ -155,6 +155,31 @@ describe("applyPredictionChoice", () => {
     expect(await loadCyclePredictionChoice()).toBe(false);
     expect(await loadCalendarFilters()).toEqual(["Flow"]);
   });
+
+  it("takes the filter out of a new install's list and puts it back once", async () => {
+    const loaded = await loadCalendarFilters();
+    expect(loaded).toContain(PREDICTION_FILTER);
+
+    const off = await applyPredictionChoice({
+      choice: false,
+      filters: loaded,
+      referenceDay: REFERENCE_DAY,
+    });
+    expect(off.filters).toEqual(["Flow", "Any Birth Control"]);
+    expect(await loadCalendarFilters()).toEqual(off.filters);
+
+    const on = await applyPredictionChoice({
+      choice: true,
+      filters: off.filters,
+      referenceDay: REFERENCE_DAY,
+    });
+    expect(on.filters).toEqual([
+      "Flow",
+      "Any Birth Control",
+      PREDICTION_FILTER,
+    ]);
+    expect(await loadCalendarFilters()).toEqual(on.filters);
+  });
 });
 
 describe("loadPredictionAvailability", () => {
@@ -226,11 +251,26 @@ describe("loading the preferences an older version left", () => {
     expect(await predictionsWereRestored()).toBe(false);
   });
 
-  it("gives a new install the defaults and no filter it did not have", async () => {
+  it("gives a new install the defaults", async () => {
     expect(await loadPredictionPreferences()).toEqual({
       choice: true,
       filters: [...DEFAULT_CALENDAR_FILTERS],
     });
+  });
+
+  it("leaves a stored list without the Prediction filter as it is", async () => {
+    // What 1.5.0 wrote down for a new install, and what someone who turned
+    // the filter off in the dialog has: the two look the same.
+    await loadPredictionPreferences();
+    await changeFilters(["Flow", "Any Birth Control"], {
+      remove: PREDICTION_FILTER,
+    });
+
+    expect(await loadPredictionPreferences()).toEqual({
+      choice: true,
+      filters: ["Flow", "Any Birth Control"],
+    });
+    expect(await loadCalendarFilters()).toEqual(["Flow", "Any Birth Control"]);
   });
 
   it("says it turned them back on at every launch until the user has read it", async () => {
