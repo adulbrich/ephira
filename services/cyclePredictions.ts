@@ -6,6 +6,9 @@ import {
   hasEnoughCyclesForPrediction,
 } from "@/services/cyclePredictionLogic";
 import { NotificationService } from "@/services/notificationService";
+import { createTaskQueue } from "@/utils/taskQueue";
+
+const enqueue = createTaskQueue();
 
 /**
  * Generates predictions and reconciles them against what is already stored,
@@ -31,10 +34,18 @@ import { NotificationService } from "@/services/notificationService";
  *
  * Notification scheduling is best effort: a user who declined the permission
  * still gets their predictions.
+ *
+ * One runs at a time. Several mounted screens refresh on the same
+ * database-change signal, and two at once both inserted the same snapshot, so
+ * one failed. In order, the last to finish is also the one that read last.
  */
-export async function refreshPredictions(
+export function refreshPredictions(
   referenceDay: Date,
 ): Promise<PredictedDate[]> {
+  return enqueue(() => refresh(referenceDay));
+}
+
+async function refresh(referenceDay: Date): Promise<PredictedDate[]> {
   const flowDays = await loadFlowDays();
 
   const predictions = hasEnoughCyclesForPrediction(flowDays)

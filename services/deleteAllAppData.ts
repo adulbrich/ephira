@@ -9,6 +9,7 @@ import {
   DeletionIncomplete,
 } from "@/services/deletionIncomplete";
 import { EXPORT_FILES, LEGACY_PDF_EXPORT } from "@/services/exportFiles";
+import { NotificationService } from "@/services/notificationService";
 
 /** What a step deletes, for the error, and the call that deletes it. */
 type Step = [name: string, run: () => Promise<unknown>];
@@ -67,11 +68,14 @@ async function deleteEverything(): Promise<void> {
     // restarts as after a delete, and Try Again replaces the file again.
     ["tables of the new database", migrateDatabase],
     // Again: a prediction refresh that read the flow before the database went
-    // can have scheduled since the first cancel. One still scheduling now can
-    // land after this too.
+    // can have scheduled since the first cancel. Clearing waits for one still
+    // scheduling now; it reports no failure, so the cancel after it does.
     [
       "notifications scheduled during the delete",
-      Notifications.cancelAllScheduledNotificationsAsync,
+      async () => {
+        await NotificationService.clearAllPredictionNotifications();
+        await Notifications.cancelAllScheduledNotificationsAsync();
+      },
     ],
   ];
 

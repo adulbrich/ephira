@@ -105,8 +105,9 @@ export default function CyclePredictions() {
       .then((predictions) => {
         if (!stale) setPredictedCycle(predictions);
       })
-      .catch((error) => {
-        console.error("Error refreshing predictions:", error);
+      .catch(() => {
+        // Without the error, whose message can carry the query's values.
+        console.error("Could not refresh the forecast");
       });
 
     return () => {

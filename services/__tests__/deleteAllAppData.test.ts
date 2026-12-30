@@ -30,8 +30,10 @@ import { getAllMedications } from "@/db/operations/medications";
 import { getAllMoods } from "@/db/operations/moods";
 import { getAllSettings, insertSetting } from "@/db/operations/settings";
 import { getAllSymptoms, insertSymptom } from "@/db/operations/symptoms";
+import { DEFAULT_NOTIFICATION_SETTINGS } from "@/constants/Notifications";
 import { deleteAllAppData } from "@/services/deleteAllAppData";
 import { EXPORT_FILES, LEGACY_PDF_EXPORT } from "@/services/exportFiles";
+import { NotificationService } from "@/services/notificationService";
 import { resetTestDatabase } from "@/__tests__/helpers/testDatabase";
 
 jest.mock("@/db/operations/setup", () =>
@@ -49,7 +51,13 @@ const mockCancelAll = jest.fn(async () => mockScheduled.clear());
 jest.mock("expo-notifications", () => ({
   cancelAllScheduledNotificationsAsync: () => mockCancelAll(),
   dismissAllNotificationsAsync: async () => mockPresented.clear(),
+  getPermissionsAsync: async () => ({ status: "granted" }),
+  getAllScheduledNotificationsAsync: async () => [],
+  SchedulableTriggerInputTypes: { DATE: "date" },
+  scheduleNotificationAsync: ({ content }: { content: { title: string } }) =>
+    mockSchedule(content.title),
 }));
+const mockSchedule = jest.fn();
 
 const mockFiles = new Set<string>();
 const mockDeleteFile = jest.fn();
@@ -173,6 +181,38 @@ describe("deleteAllAppData", () => {
     });
 
     await deleteAllAppData();
+
+    expect([...mockScheduled]).toEqual([]);
+  });
+
+  it("leaves no reminder from an update still adding them", async () => {
+    await NotificationService.saveNotificationSettings({
+      ...DEFAULT_NOTIFICATION_SETTINGS,
+      enabled: true,
+    });
+    let finishAdding = () => {};
+    const adding = new Promise<void>((started) => {
+      mockSchedule.mockImplementation(async (title: string) => {
+        started();
+        await new Promise<void>((resolve) => {
+          finishAdding = resolve;
+        });
+        mockSchedule.mockResolvedValue(undefined);
+        mockScheduled.add(title);
+      });
+    });
+    const update = NotificationService.scheduleAllPredictionNotifications([
+      { date: "2999-01-20", confidence: 90 },
+    ]);
+    await adding;
+
+    const deletion = deleteAllAppData();
+    // Long enough for a delete that does not wait for the update to finish.
+    for (let turn = 0; turn < 50; turn++) {
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    finishAdding();
+    await Promise.all([update, deletion]);
 
     expect([...mockScheduled]).toEqual([]);
   });
