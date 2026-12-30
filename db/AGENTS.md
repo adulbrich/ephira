@@ -1,9 +1,10 @@
 # db
 
 - **Modules here own the rules.** `db/loggedDay.ts` owns loading and saving a
-  Logged Day, including the debounce and its guards; `db/catalogue.ts` owns what
-  the user can choose from. UI code and hooks call them and hold no rules of
-  their own.
+  Logged Day, including the debounce and its guards; `db/pregnancyDay.ts` owns
+  the same for a day in pregnancy mode, apart by docs/adr/0001;
+  `db/catalogue.ts` owns what the user can choose from. UI code and hooks call
+  them and hold no rules of their own.
 - **Schema migrations are generated; data migrations are written by hand.**
   Change `db/schema.ts` and run `npx drizzle-kit generate` for DDL. A migration
   that repairs or moves rows touches four files: the `.sql` file, a

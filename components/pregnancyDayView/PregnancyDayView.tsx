@@ -1,11 +1,8 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect } from "react";
 import { View, StyleSheet } from "react-native";
 import { List, Text, Divider, useTheme } from "react-native-paper";
-import {
-  upsertPregnancyDay,
-  getPregnancyDay,
-  getPregnancyAppointmentsForDate,
-} from "@/db/database";
+import { getPregnancyAppointmentsForDate } from "@/db/database";
+import { createPregnancyDaySaver } from "@/db/pregnancyDay";
 import {
   usePregnancySelectedDate,
   usePregnancyAppointments,
@@ -17,6 +14,10 @@ import AppointmentsAccordion from "./AppointmentsAccordion";
 import CatalogueAccordion from "@/components/dayView/CatalogueAccordion";
 import NotesAccordion from "@/components/dayView/NotesAccordion";
 import Snackbar from "@/components/ui/Snackbar";
+
+// One for the app, not one per view: the lock closes this view and opens it
+// again, and the new one must not read a day the old one is still saving.
+const saver = createPregnancyDaySaver();
 
 export default function PregnancyDayView() {
   const theme = useTheme();
@@ -39,29 +40,24 @@ export default function PregnancyDayView() {
 
   const [saveMessageVisible, setSaveMessageVisible] = useState(false);
   const [saveMessageContent, setSaveMessageContent] = useState<string[]>([]);
-  const initialLoadComplete = useRef(false);
-  const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const isSavingRef = useRef(false);
 
-  // load data for selected date
+  // Opening a day saves an edit still waiting on the one before it.
   useEffect(() => {
-    const fetchAll = async () => {
-      initialLoadComplete.current = false;
-
-      const day = await getPregnancyDay(date);
-      setKicks(day?.kicks ?? 0);
-      setSymptoms(day?.symptoms ? JSON.parse(day.symptoms) : []);
-      setMoods(day?.moods ? JSON.parse(day.moods) : []);
-      setNotes(day?.notes ?? "");
+    const open = async () => {
+      const day = await saver.open(date);
+      if (!day) return;
+      setKicks(day.kicks);
+      setSymptoms(day.symptoms);
+      setMoods(day.moods);
+      setNotes(day.notes);
 
       const appts = await getPregnancyAppointmentsForDate(date);
       setAppointments(appts);
 
       setExpandedAccordion(null);
-      initialLoadComplete.current = true;
     };
 
-    if (date) fetchAll();
+    if (date) open();
   }, [
     date,
     setKicks,
@@ -72,55 +68,24 @@ export default function PregnancyDayView() {
     setExpandedAccordion,
   ]);
 
-  const save = useCallback(async () => {
-    if (isSavingRef.current) return;
-    isSavingRef.current = true;
-    try {
-      await upsertPregnancyDay(date, kicks, symptoms, moods, notes);
-      setSaveMessageContent(["Saved!"]);
-      setSaveMessageVisible(true);
-    } catch {
-      setSaveMessageContent(["Save failed. Please try again."]);
-      setSaveMessageVisible(true);
-    } finally {
-      isSavingRef.current = false;
-    }
+  // Declared after the effect that opens the day: on a change of date this one
+  // still holds the last day's contents, and the saver refuses them because it
+  // has started opening the new one.
+  useEffect(() => {
+    saver
+      .schedule({ date, kicks, symptoms, moods, notes })
+      .then(({ status }) => {
+        if (status === "saved") {
+          setSaveMessageContent(["Saved!"]);
+          setSaveMessageVisible(true);
+        } else if (status === "failed") {
+          setSaveMessageContent(["Save failed. Please try again."]);
+          setSaveMessageVisible(true);
+        }
+      });
   }, [date, kicks, symptoms, moods, notes]);
 
-  const saveRef = useRef(save);
-  useEffect(() => {
-    saveRef.current = save;
-  }, [save]);
-
-  // Flush, not cancel, when the date moves on or the view goes: the pending edit
-  // belongs to the day that is closing. Declared before the debounce, whose cleanup drops the
-  // timer; saveRef still holds that day's save, since cleanups run first.
-  useEffect(() => {
-    return () => {
-      if (!saveTimeoutRef.current) return;
-      clearTimeout(saveTimeoutRef.current);
-      saveTimeoutRef.current = null;
-      saveRef.current();
-    };
-  }, [date]);
-
-  // debounced auto-save whenever data changes
-  useEffect(() => {
-    if (!date || !initialLoadComplete.current) return;
-
-    if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
-    saveTimeoutRef.current = setTimeout(() => {
-      saveTimeoutRef.current = null;
-      saveRef.current();
-    }, 400);
-
-    return () => {
-      if (saveTimeoutRef.current) {
-        clearTimeout(saveTimeoutRef.current);
-        saveTimeoutRef.current = null;
-      }
-    };
-  }, [kicks, symptoms, moods, notes, date]);
+  useEffect(() => () => saver.close(), []);
 
   return (
     <View style={{ backgroundColor: theme.colors.background }}>

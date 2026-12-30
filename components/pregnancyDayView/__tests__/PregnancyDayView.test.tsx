@@ -2,6 +2,7 @@ import { act, render } from "@testing-library/react-native";
 import { PaperProvider } from "react-native-paper";
 import PregnancyDayView from "@/components/pregnancyDayView/PregnancyDayView";
 import { getPregnancyDay } from "@/db/database";
+import * as pregnancyDays from "@/db/operations/pregnancyDays";
 import { invalidateCatalogue } from "@/db/catalogue";
 import { usePregnancySelectedDate } from "@/stores/pregnancy-storage";
 import { settle } from "@/__tests__/helpers/appState";
@@ -15,6 +16,33 @@ beforeEach(() => {
   resetTestDatabase();
   invalidateCatalogue();
 });
+
+afterEach(() => jest.restoreAllMocks());
+
+/** Holds the next save open until the returned function lets it finish. */
+function holdNextSave() {
+  const save = pregnancyDays.upsertPregnancyDay;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  jest
+    .spyOn(pregnancyDays, "upsertPregnancyDay")
+    .mockImplementationOnce(async (...day) => {
+      await held;
+      await save(...day);
+    });
+  return () => act(async () => release());
+}
+
+/** Waits out the 400 ms an edit rests before it is saved. */
+const outlastDebounce = () =>
+  act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 450));
+  });
+
+const setKicks = (kicks: number) =>
+  act(async () => usePregnancySelectedDate.getState().setKicks(kicks));
 
 it("saves an edit still waiting when the Selected Date moves on", async () => {
   // The calendar moves it on a return on a new day. Android runs no timer in
@@ -44,4 +72,71 @@ it("writes nothing for a day that was only looked at", async () => {
   await settle();
 
   expect(await getPregnancyDay("2026-05-04")).toBeFalsy();
+});
+
+describe("an edit made while an earlier save is still running", () => {
+  /** Opens 2026-05-04 and leaves its first save, of one kick, running. */
+  async function openWithSaveRunning() {
+    usePregnancySelectedDate.getState().setDate("2026-05-04");
+    const view = await render(<PregnancyDayView />, { wrapper: PaperProvider });
+    await settle();
+
+    const release = holdNextSave();
+    await setKicks(1);
+    await outlastDebounce();
+    expect(pregnancyDays.upsertPregnancyDay).toHaveBeenCalledTimes(1);
+    return { release, view };
+  }
+
+  it("is saved once that save finishes", async () => {
+    const { release } = await openWithSaveRunning();
+
+    await setKicks(2);
+    await outlastDebounce();
+    await release();
+    await settle();
+
+    expect((await getPregnancyDay("2026-05-04"))?.kicks).toBe(2);
+  });
+
+  it("is saved to its own day when the Selected Date moves on", async () => {
+    const { release } = await openWithSaveRunning();
+
+    await setKicks(2);
+    await act(async () =>
+      usePregnancySelectedDate.getState().setDate("2026-05-05"),
+    );
+    await settle();
+    await release();
+    await settle();
+
+    expect((await getPregnancyDay("2026-05-04"))?.kicks).toBe(2);
+    expect(await getPregnancyDay("2026-05-05")).toBeFalsy();
+    expect(usePregnancySelectedDate.getState().kicks).toBe(0);
+  });
+
+  it("is saved when the view closes", async () => {
+    const { release, view } = await openWithSaveRunning();
+
+    await setKicks(2);
+    await view.unmount();
+    await release();
+    await settle();
+
+    expect((await getPregnancyDay("2026-05-04"))?.kicks).toBe(2);
+  });
+
+  it("is there when the view opens again before that save finishes", async () => {
+    // The app lock closes the view and unlocking opens it on the same day.
+    const { release, view } = await openWithSaveRunning();
+
+    await setKicks(2);
+    await view.unmount();
+    await render(<PregnancyDayView />, { wrapper: PaperProvider });
+    await settle();
+    await release();
+    await settle();
+
+    expect(usePregnancySelectedDate.getState().kicks).toBe(2);
+  });
 });
