@@ -609,6 +609,50 @@ describe("the saver's timing rules", () => {
     expect((await getDay(DATE))?.flow_intensity).toBe(2);
   });
 
+  it("reports each write that moves the flow, a revert included", async () => {
+    const onFlowSaved = jest.fn();
+    const saver = createLoggedDaySaver({ now: () => CHECKED_ON, onFlowSaved });
+    saver.reset(emptyLoggedDay(DATE));
+
+    saver.schedule(aDay({ flow: 2 }));
+    jest.advanceTimersByTime(100);
+    // Backed out of while the first write runs, so no caller hears of the
+    // second one.
+    saver.schedule(emptyLoggedDay(DATE));
+    await saver.settled();
+
+    expect((await getDay(DATE))?.flow_intensity).toBe(0);
+    expect(onFlowSaved).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([{ flow: 2 }, { isCycleStart: true }, { isCycleEnd: true }])(
+    "reports a write of %o as moving the flow",
+    async (change) => {
+      const onFlowSaved = jest.fn();
+      const saver = createLoggedDaySaver({
+        now: () => CHECKED_ON,
+        onFlowSaved,
+      });
+      saver.reset(emptyLoggedDay(DATE));
+
+      saver.schedule(aDay({ flow: 0, ...change }));
+      await saver.flush();
+
+      expect(onFlowSaved).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("reports nothing when a write leaves the flow as it was", async () => {
+    const onFlowSaved = jest.fn();
+    const saver = createLoggedDaySaver({ now: () => CHECKED_ON, onFlowSaved });
+    saver.reset(aDay({ flow: 2 }));
+
+    saver.schedule(aDay({ flow: 2, notes: "a changed note" }));
+    await saver.flush();
+
+    expect(onFlowSaved).not.toHaveBeenCalled();
+  });
+
   it("reports a failure rather than throwing at the caller", async () => {
     const saver = createLoggedDaySaver({ now: () => CHECKED_ON });
     saver.reset(emptyLoggedDay(DATE));

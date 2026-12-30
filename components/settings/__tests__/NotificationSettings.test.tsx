@@ -5,6 +5,7 @@ import { DEFAULT_NOTIFICATION_SETTINGS } from "@/constants/Notifications";
 import { insertSetting } from "@/db/operations/settings";
 import { SettingsKeys, TRACKING_MODES } from "@/constants/Settings";
 import {
+  usePredictedCycle,
   usePredictionChoice,
   useTrackingMode,
 } from "@/stores/calendar-storage";
@@ -84,4 +85,18 @@ it("counts the scheduled reminders again when Predictions are turned off", async
   });
 
   expect(screen.queryByText(/You have 6 notifications/)).toBeNull();
+});
+
+it("counts the scheduled reminders again when the forecast changes", async () => {
+  await openSection({ reminders: true, predictions: true });
+  expect(screen.queryByText(/You have 5 notifications/)).toBeNull();
+
+  mockScheduledCount = 5;
+  await act(async () => {
+    usePredictedCycle
+      .getState()
+      .setPredictedCycle([{ date: "2026-10-29", confidence: 90 }]);
+  });
+
+  await screen.findByText(/You have 5 notifications/);
 });
