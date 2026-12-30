@@ -16,7 +16,11 @@ import { TRACKING_MODES } from "@/constants/Settings";
 import { usePregnancySetup } from "@/hooks/usePregnancySetup";
 import { useToday } from "@/hooks/useToday";
 import { loadPregnancyAnchor } from "@/db/pregnancyAnchor";
-import { formatDueDate, gestationalAge } from "@/utils/pregnancyDates";
+import {
+  formatDueDate,
+  formatWeeksAndDays,
+  gestationalAge,
+} from "@/utils/pregnancyDates";
 
 export default function PregnancyHome() {
   const theme = useTheme();
@@ -123,8 +127,7 @@ export default function PregnancyHome() {
                     variant="titleMedium"
                     style={{ color: theme.colors.onSurface }}
                   >
-                    Week {age?.weekNumber ?? 0} • Day{" "}
-                    {(age?.dayInWeek ?? 0) + 1}
+                    {age ? formatWeeksAndDays(age) : ""}
                   </Text>
                   <Text
                     variant="bodyLarge"
@@ -148,7 +151,7 @@ export default function PregnancyHome() {
                   ]}
                 >
                   {age
-                    ? `${age.dueDaysRemaining} days until week ${PREGNANCY_WEEKS}.`
+                    ? `${age.dueDaysRemaining} days until ${PREGNANCY_WEEKS} weeks.`
                     : "Set up your pregnancy details to see progress."}
                 </Text>
 
