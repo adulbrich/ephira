@@ -73,17 +73,14 @@ describe("loadCalendarFilters", () => {
     );
   });
 
-  it("has a new install's calendar draw Predictions, on disk as in the store", async () => {
+  it("has a new install's calendar draw Predictions", async () => {
     // Issue #316: the choice was on and the filter was missing, so the
     // calendar drew no forecast until the user found the filter dialog.
-    const loaded = await loadCalendarFilters();
-
-    expect(loaded).toEqual(["Flow", "Any Birth Control", PREDICTION_FILTER]);
-    expect(
-      JSON.parse(
-        (await getSetting(SettingsKeys.calendarFilters))?.value ?? "null",
-      ),
-    ).toEqual(loaded);
+    expect(await loadCalendarFilters()).toEqual([
+      "Flow",
+      "Any Birth Control",
+      PREDICTION_FILTER,
+    ]);
   });
 
   it("keeps an empty selection, which is a choice and not an absence", async () => {

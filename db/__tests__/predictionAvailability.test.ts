@@ -251,7 +251,7 @@ describe("loading the preferences an older version left", () => {
     expect(await predictionsWereRestored()).toBe(false);
   });
 
-  it("gives a new install the defaults and no filter it did not have", async () => {
+  it("gives a new install the defaults", async () => {
     expect(await loadPredictionPreferences()).toEqual({
       choice: true,
       filters: [...DEFAULT_CALENDAR_FILTERS],

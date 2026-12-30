@@ -48,10 +48,10 @@ jest.mock("expo-router", () => ({
 
 const NOTE = /^Showing predicted cycles/;
 
-/** Four flow days for each entry, that many days before today. */
-async function logCycles(...starts: number[]) {
+/** A four-day Cycle for each entry, starting that many days before today. */
+async function logCycles(...daysAgo: number[]) {
   const today = startOfLocalDay();
-  for (const start of starts) {
+  for (const start of daysAgo) {
     for (const day of [0, 1, 2, 3]) {
       await insertDay(formatAsISODate(addDays(today, day - start)), 3, today);
     }
@@ -97,7 +97,7 @@ it("draws the forecast on a new install once two Cycles are logged", async () =>
 
 it("names the filter and draws no forecast with one Cycle logged", async () => {
   // The legend is a key to the Selected Filters, logged or not, as it is for
-  // Flow. The note is what says a forecast is on screen.
+  // Flow. The note shows only once there is a forecast.
   await logCycles(32);
 
   await openCalendar();
