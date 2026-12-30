@@ -86,6 +86,8 @@ export async function applyPredictionChoice({
   predictions: PredictedDate[];
 }> {
   await insertSetting(SettingsKeys.cyclePredictions, JSON.stringify(choice));
+  // Whoever sets it has seen where it stands, and no repair may undo it.
+  await acknowledgeRestoredPredictions();
 
   const nextFilters = await changeFilters(
     filters,
@@ -97,6 +99,7 @@ export async function applyPredictionChoice({
   return { choice, filters: nextFilters, predictions };
 }
 
+const RESTORING = "restoring";
 const NOTICE_PENDING = "notice-pending";
 const REPAIR_DONE = "true";
 
@@ -111,17 +114,24 @@ const REPAIR_DONE = "true";
  * chosen, on 1.5.0 above all, so the user is told
  * (`hooks/useRestoredPredictionsNotice.ts`).
  *
- * The filter goes first and the marker last, so a repair cut short runs again.
- * A new install gets the marker too: a later "off" there is the user's.
+ * The marker says a restore has begun before anything changes, so one cut short
+ * is finished, and told, at the next launch. A new install gets the marker too:
+ * a later "off" there is the user's.
  */
 async function repairRevokedChoice(): Promise<void> {
-  if (await getSetting(SettingsKeys.revokedPredictionChoiceRepaired)) return;
+  const marker = await getSetting(SettingsKeys.revokedPredictionChoiceRepaired);
+  if (marker && marker.value !== RESTORING) return;
 
   const restore =
-    !(await readCyclePredictionChoice()) &&
-    !(await loadPredictionAvailability()).hasEnough;
+    marker?.value === RESTORING ||
+    (!(await readCyclePredictionChoice()) &&
+      !(await loadPredictionAvailability()).hasEnough);
 
   if (restore) {
+    await insertSetting(
+      SettingsKeys.revokedPredictionChoiceRepaired,
+      RESTORING,
+    );
     await changeFilters(await readCalendarFilters(), {
       add: PREDICTION_FILTER,
     });
@@ -146,7 +156,7 @@ export async function predictionsWereRestored(): Promise<boolean> {
   }
 }
 
-/** The user has read that Predictions were turned back on. */
+/** The user knows that Predictions were turned back on. */
 export async function acknowledgeRestoredPredictions(): Promise<void> {
   try {
     await insertSetting(

@@ -283,6 +283,41 @@ describe("loading the preferences an older version left", () => {
     logged.mockRestore();
   });
 
+  it("still says so when the first launch stopped before the last write", async () => {
+    await storeRevoked();
+    const logged = jest.spyOn(console, "error").mockImplementation(() => {});
+    const { insertSetting } = settings;
+    let choiceStored = false;
+    const write = jest
+      .spyOn(settings, "insertSetting")
+      .mockImplementation(async (name, value) => {
+        if (choiceStored) throw new Error("disk I/O error");
+        await insertSetting(name, value);
+        choiceStored = name === SettingsKeys.cyclePredictions;
+      });
+    await loadPredictionPreferences();
+    write.mockRestore();
+    logged.mockRestore();
+
+    await loadPredictionPreferences();
+
+    expect(await loadCyclePredictionChoice()).toBe(true);
+    expect(await predictionsWereRestored()).toBe(true);
+  });
+
+  it("says nothing once the user has set the choice again", async () => {
+    await storeRevoked();
+    await loadPredictionPreferences();
+
+    await applyPredictionChoice({
+      choice: false,
+      filters: ["Flow"],
+      referenceDay: REFERENCE_DAY,
+    });
+
+    expect(await predictionsWereRestored()).toBe(false);
+  });
+
   it("tries again at the next launch when the first one could not read", async () => {
     await storeRevoked();
     const logged = jest.spyOn(console, "error").mockImplementation(() => {});
