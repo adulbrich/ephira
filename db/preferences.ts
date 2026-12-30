@@ -102,6 +102,17 @@ export function loadCyclePredictionChoice(): Promise<boolean> {
   );
 }
 
+/**
+ * The same choice, for the forecast rather than for a screen. It rejects when
+ * the choice cannot be read: taking the default would schedule reminders for
+ * someone who turned Predictions off.
+ */
+export async function readCyclePredictionChoice(): Promise<boolean> {
+  const stored = await getSetting(SettingsKeys.cyclePredictions);
+  // Only a stored "false" is off, as in loadCyclePredictionChoice.
+  return stored?.value !== JSON.stringify(false);
+}
+
 export function loadCalendarFilters(): Promise<string[]> {
   return loadJsonSetting<string[]>(
     SettingsKeys.calendarFilters,

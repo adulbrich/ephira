@@ -2,8 +2,11 @@ import {
   DEFAULT_NOTIFICATION_SETTINGS,
   type NotificationSettings,
 } from "@/constants/Notifications";
+import { insertDay } from "@/db/operations/days";
 import * as settings from "@/db/operations/settings";
+import { refreshPredictions } from "@/services/cyclePredictions";
 import { NotificationService } from "@/services/notificationService";
+import { applyPredictionChoice } from "@/services/predictionAvailability";
 import { resetTestDatabase } from "@/__tests__/helpers/testDatabase";
 
 jest.mock("@/db/operations/setup", () =>
@@ -102,5 +105,32 @@ describe("prediction reminders", () => {
     await NotificationService.scheduleAllPredictionNotifications(FORECAST);
 
     expect(mockScheduled).toHaveLength(2);
+  });
+
+  it("leaves none once Predictions are turned off, whatever refreshes next", async () => {
+    const today = new Date(2999, 1, 10);
+    for (const date of [
+      "2999-01-01",
+      "2999-01-02",
+      "2999-01-03",
+      "2999-01-29",
+      "2999-01-30",
+      "2999-01-31",
+    ]) {
+      await insertDay(date, 3, today);
+    }
+    await refreshPredictions(today);
+    expect(mockScheduled).not.toEqual([]);
+
+    await applyPredictionChoice({
+      choice: false,
+      filters: [],
+      referenceDay: today,
+    });
+    expect(mockScheduled).toEqual([]);
+
+    // What Home and Cycle run on the next database change.
+    await refreshPredictions(today);
+    expect(mockScheduled).toEqual([]);
   });
 });

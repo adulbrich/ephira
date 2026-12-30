@@ -1,4 +1,6 @@
+import { SettingsKeys } from "@/constants/Settings";
 import { insertDay } from "@/db/operations/days";
+import * as settings from "@/db/operations/settings";
 import { predictionSnapshots } from "@/db/schema";
 import { refreshPredictions } from "@/services/cyclePredictions";
 import { loadPredictionAvailability } from "@/services/predictionAvailability";
@@ -209,5 +211,45 @@ describe("refreshPredictions", () => {
     ]);
 
     expect(events).toEqual(["start", "end", "start", "end"]);
+  });
+});
+
+describe("refreshPredictions with Predictions turned off", () => {
+  beforeEach(async () => {
+    await logTwoCycles();
+    await settings.insertSetting(SettingsKeys.cyclePredictions, "false");
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it("forecasts nothing, writes no snapshot and clears the reminders", async () => {
+    expect(await refreshPredictions(REFERENCE_DAY)).toEqual([]);
+
+    expect(stored()).toEqual([]);
+    expect(mockScheduleNotifications).toHaveBeenCalledWith([]);
+  });
+
+  it("keeps the snapshots made while they were on", async () => {
+    await settings.insertSetting(SettingsKeys.cyclePredictions, "true");
+    await refreshPredictions(REFERENCE_DAY);
+    const made = stored();
+    await settings.insertSetting(SettingsKeys.cyclePredictions, "false");
+
+    await refreshPredictions(REFERENCE_DAY);
+
+    expect(made.length).toBeGreaterThan(0);
+    expect(stored()).toEqual(made);
+  });
+
+  it("does not take a choice it cannot read for on", async () => {
+    jest
+      .spyOn(settings, "getSetting")
+      .mockRejectedValueOnce(new Error("disk I/O error"));
+
+    await expect(refreshPredictions(REFERENCE_DAY)).rejects.toThrow(
+      "disk I/O error",
+    );
+
+    expect(stored()).toEqual([]);
+    expect(mockScheduleNotifications).not.toHaveBeenCalled();
   });
 });
