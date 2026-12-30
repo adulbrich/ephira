@@ -7,7 +7,12 @@ import {
 import { refreshPredictions } from "@/services/cyclePredictions";
 import { loadFlowDays } from "@/db/flowDays";
 import { PREDICTION_FILTER, changeFilters } from "@/db/selectedFilters";
-import { insertSetting } from "@/db/operations/settings";
+import { getSetting, insertSetting } from "@/db/operations/settings";
+import {
+  loadCalendarFilters,
+  loadCyclePredictionChoice,
+  readCyclePredictionChoice,
+} from "@/db/preferences";
 import { SettingsKeys } from "@/constants/Settings";
 
 /** Whether the logged Days support predicting, and what to tell the user. */
@@ -62,9 +67,9 @@ export function predictionAvailability(
  * forecast and its reminders move together. Turning it off refreshes too,
  * since that is what clears the reminders already scheduled.
  *
- * Only the user writes the choice. Data never does: too few complete Cycles
- * makes the forecast empty (see `refreshPredictions`), it does not turn the
- * choice off.
+ * Only the user writes the choice, `repairRevokedChoice` aside. Data never
+ * does: too few complete Cycles makes the forecast empty (see
+ * `refreshPredictions`), it does not turn the choice off.
  */
 export async function applyPredictionChoice({
   choice,
@@ -89,6 +94,57 @@ export async function applyPredictionChoice({
   const predictions = await refreshPredictions(referenceDay);
 
   return { choice, filters: nextFilters, predictions };
+}
+
+/**
+ * Turns Predictions back on where an older version turned them off, once per
+ * install.
+ *
+ * Up to 1.4.0, opening Settings with too few complete Cycles stored the choice
+ * as off, and nothing recorded who had written it. The toggle was disabled
+ * then too, so "off" with too few Cycles is that write, bar two cases: a user
+ * who deleted Days after choosing it, or who chose it on 1.5.0. With enough
+ * Cycles it may be the user's own, so it stays.
+ *
+ * The marker is written on a new install as well, where a later "off" is
+ * always the user's, and last, so a repair cut short runs again.
+ */
+async function repairRevokedChoice(): Promise<void> {
+  if (await getSetting(SettingsKeys.revokedPredictionChoiceRepaired)) return;
+
+  if (
+    !(await readCyclePredictionChoice()) &&
+    !(await loadPredictionAvailability()).hasEnough
+  ) {
+    await changeFilters(await loadCalendarFilters(), {
+      add: PREDICTION_FILTER,
+    });
+    await insertSetting(SettingsKeys.cyclePredictions, JSON.stringify(true));
+  }
+
+  await insertSetting(SettingsKeys.revokedPredictionChoiceRepaired, "true");
+}
+
+/**
+ * The Prediction choice and the calendar filters, as a launch reads them.
+ * Together, because the repair has to come before either. Never rejects.
+ */
+export async function loadPredictionPreferences(): Promise<{
+  choice: boolean;
+  filters: string[];
+}> {
+  try {
+    await repairRevokedChoice();
+  } catch {
+    // Without the error, whose message can carry the query's values.
+    console.error("Could not repair the stored Prediction choice");
+  }
+
+  const [choice, filters] = await Promise.all([
+    loadCyclePredictionChoice(),
+    loadCalendarFilters(),
+  ]);
+  return { choice, filters };
 }
 
 /** Prediction Availability for the Days logged now. */

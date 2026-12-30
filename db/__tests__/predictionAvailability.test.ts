@@ -1,9 +1,12 @@
 import {
   applyPredictionChoice,
   loadPredictionAvailability,
+  loadPredictionPreferences,
   predictionAvailability,
 } from "@/services/predictionAvailability";
+import { SettingsKeys } from "@/constants/Settings";
 import { insertDay } from "@/db/operations/days";
+import * as settings from "@/db/operations/settings";
 import { getAllDays } from "@/db/database";
 import {
   DEFAULT_CALENDAR_FILTERS,
@@ -177,5 +180,62 @@ describe("loadPredictionAvailability", () => {
     // Too little data gates what is shown; the choice is the user's.
     expect(await loadCyclePredictionChoice()).toBe(true);
     expect(await loadCalendarFilters()).toEqual(["Flow", PREDICTION_FILTER]);
+  });
+});
+
+/** Issue #314: 1.4.0 stored "off" itself, when Settings opened with too few Cycles. */
+describe("loading the preferences an older version left", () => {
+  const storeRevoked = async () => {
+    await settings.insertSetting(SettingsKeys.cyclePredictions, "false");
+    await changeFilters(["Flow"], { remove: PREDICTION_FILTER });
+  };
+
+  it("turns Predictions back on, filter included, when too few Cycles are logged", async () => {
+    await storeRevoked();
+
+    expect(await loadPredictionPreferences()).toEqual({
+      choice: true,
+      filters: ["Flow", PREDICTION_FILTER],
+    });
+    expect(await loadCyclePredictionChoice()).toBe(true);
+    expect(await loadCalendarFilters()).toEqual(["Flow", PREDICTION_FILTER]);
+  });
+
+  it("leaves them off once two Cycles exist, where the user could have chosen it", async () => {
+    await logTwoCycles();
+    await storeRevoked();
+
+    expect(await loadPredictionPreferences()).toEqual({
+      choice: false,
+      filters: ["Flow"],
+    });
+  });
+
+  it("leaves a choice made after the first launch", async () => {
+    await loadPredictionPreferences();
+    await storeRevoked();
+
+    expect((await loadPredictionPreferences()).choice).toBe(false);
+  });
+
+  it("gives a new install the defaults and no filter it did not have", async () => {
+    expect(await loadPredictionPreferences()).toEqual({
+      choice: true,
+      filters: [...DEFAULT_CALENDAR_FILTERS],
+    });
+  });
+
+  it("tries again at the next launch when the first one could not read", async () => {
+    await storeRevoked();
+    const logged = jest.spyOn(console, "error").mockImplementation(() => {});
+    const read = jest
+      .spyOn(settings, "getSetting")
+      .mockRejectedValueOnce(new Error("disk I/O error"));
+
+    expect((await loadPredictionPreferences()).choice).toBe(false);
+    expect((await loadPredictionPreferences()).choice).toBe(true);
+
+    read.mockRestore();
+    logged.mockRestore();
   });
 });

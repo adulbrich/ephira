@@ -30,6 +30,7 @@ The snapshot copy is bookkeeping for drizzle-kit, not for the runtime. `useMigra
 
 - Hand-written migrations are not covered by drizzle-kit's guarantees, so each one gets a test. `db/__tests__/orphanedEntriesMigration.test.ts` seeds the damaged state with foreign keys off, replays just that migration, and checks `PRAGMA foreign_key_check` comes back empty.
 - Every future data migration must be idempotent, because a migration that has already run on some devices and not others is normal.
+- A repair that needs a rule only the app holds runs at startup instead, behind a stored marker. The one case so far turns Predictions back on where 1.4.0 turned them off (#314): it depends on how many complete Cycles are logged, and that count has one definition, in `services/cyclePredictionLogic.ts`, which SQL would have to copy.
 - Foreign keys stay off on device. Turning them on is a larger change with its own failure modes on existing installs, and is not required to fix this.
 
 ## When to revisit

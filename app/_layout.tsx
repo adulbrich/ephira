@@ -42,12 +42,8 @@ import {
   useThemeColor,
   useTrackingMode,
 } from "@/stores/calendar-storage";
-import {
-  loadCalendarFilters,
-  loadCyclePredictionChoice,
-  loadThemeColor,
-  loadTrackingMode,
-} from "@/db/preferences";
+import { loadThemeColor, loadTrackingMode } from "@/db/preferences";
+import { loadPredictionPreferences } from "@/services/predictionAvailability";
 import * as Notifications from "expo-notifications";
 import { takeNotificationRoute } from "@/services/notificationRouting";
 
@@ -109,13 +105,11 @@ function AppShell() {
   // tab told users predictions were off when their setting said on.
   useEffect(() => {
     if (!success) return;
-    loadCyclePredictionChoice().then(setPredictionChoice);
-  }, [setPredictionChoice, success]);
-
-  useEffect(() => {
-    if (!success) return;
-    loadCalendarFilters().then(setSelectedFilters);
-  }, [setSelectedFilters, success]);
+    loadPredictionPreferences().then(({ choice, filters }) => {
+      setPredictionChoice(choice);
+      setSelectedFilters(filters);
+    });
+  }, [setPredictionChoice, setSelectedFilters, success]);
 
   const finalSelectedColor = themeColor as
     | "blue"

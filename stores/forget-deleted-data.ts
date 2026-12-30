@@ -1,9 +1,5 @@
-import {
-  loadCalendarFilters,
-  loadCyclePredictionChoice,
-  loadThemeColor,
-  loadTrackingMode,
-} from "@/db/preferences";
+import { loadThemeColor, loadTrackingMode } from "@/db/preferences";
+import { loadPredictionPreferences } from "@/services/predictionAvailability";
 import {
   useCalendarFilters,
   useData,
@@ -53,16 +49,15 @@ export async function forgetDeletedData() {
 
   // The loaders a launch uses, which fall back to the default on a failed
   // read and write the JSON defaults down as a launch does.
-  const [mode, theme, predictionChoice, calendarFilters] = await Promise.all([
+  const [mode, theme, predictions] = await Promise.all([
     loadTrackingMode(),
     loadThemeColor(),
-    loadCyclePredictionChoice(),
-    loadCalendarFilters(),
+    loadPredictionPreferences(),
   ]);
   useTrackingMode.getState().setTrackingMode(mode);
   useThemeColor.getState().setThemeColor(theme);
-  usePredictionChoice.getState().setPredictionChoice(predictionChoice);
-  useCalendarFilters.getState().setSelectedFilters(calendarFilters);
+  usePredictionChoice.getState().setPredictionChoice(predictions.choice);
+  useCalendarFilters.getState().setSelectedFilters(predictions.filters);
 
   useDatabaseChangeNotifier.getState().setDatabaseChange(Date.now().toString());
 }
