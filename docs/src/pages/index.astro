@@ -86,7 +86,7 @@ const tour = [
 const faq = [
   {
     question: "Where is my data stored?",
-    answer: "On your phone, in a database encrypted with SQLCipher. Its key is locked to that phone, so an iPhone backup restores your data only to the iPhone it came from. On Android, ephira is left out of Google's backups. A backup made before ephira began encrypting can still hold a readable copy.",
+    answer: "On your phone, in a database encrypted with SQLCipher. Its key is locked to that phone, so an iPhone backup restores your data only to the iPhone it came from. On Android, ephira is left out of Google's backups. Versions before 1.5.0 do not encrypt your data, so update the app; a backup made before that can still hold a readable copy.",
   },
   {
     question: "Do I need an account?",
@@ -106,7 +106,7 @@ const faq = [
   },
   {
     question: "Can it remind me?",
-    answer: "Turn on notifications in Settings for reminders about your predicted period. They are scheduled on your phone, not sent from a server.",
+    answer: "Turn on notifications in Settings for reminders about your predicted period. On Android 13 or later, first allow notifications for ephira in your phone's settings, then restart the app. Reminders are scheduled on your phone, not sent from a server.",
   },
   {
     question: "How do I delete my data?",

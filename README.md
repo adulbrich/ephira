@@ -74,7 +74,7 @@ Protect your data with Face ID, fingerprint, or a custom password unique to Ephi
 
 ### Data Export
 
-Export your full health history as a PDF at any time from the Settings screen. Your data stays yours: you can take it with you or share it with a healthcare provider.
+Export your data as a PDF, CSV or JSON file at any time from the Settings screen. Your data stays yours: you can take it with you or share it with a healthcare provider.
 
 ### Color Themes
 
@@ -86,7 +86,7 @@ Log and track birth control alongside your other health data. Configure your bir
 
 ### Notifications
 
-Set up reminders to log your data or be notified about upcoming predicted periods.
+Turn on reminders to be notified about upcoming predicted periods.
 
 ### Guided Onboarding & Walkthrough
 
