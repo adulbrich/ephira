@@ -356,9 +356,23 @@ describe("an edit made while a save is running", () => {
 
   it("is compared with that save when it ends while the day loads", async () => {
     const { saver, release } = await saverWithSaveRunning();
+    let finishRead = () => {};
+    jest
+      .spyOn(pregnancyDays, "getPregnancyDay")
+      .mockImplementationOnce(async (date) => {
+        const row = await getPregnancyDay(date);
+        await new Promise<void>((resolve) => {
+          finishRead = resolve;
+        });
+        return row;
+      });
 
     const opening = saver.open(DATE);
+    await jest.advanceTimersByTimeAsync(0);
     release();
+    await jest.advanceTimersByTimeAsync(0);
+    expect(await storedKicks()).toBe(1);
+    finishRead();
     expect(await opening).toEqual(aDay({ kicks: 1 }));
 
     const undone = saver.schedule(aDay());
@@ -447,12 +461,12 @@ describe("two savers", () => {
     one.schedule(aDay({ kicks: 1 }));
     await outlastDebounce();
 
-    const edited = other.schedule(aDay({ date: OTHER_DATE, kicks: 2 }));
+    const untouched = other.schedule(aDay({ date: OTHER_DATE }));
     await outlastDebounce();
 
-    expect((await edited).status).toBe("saved");
+    expect((await untouched).status).toBe("unchanged");
     expect(await storedKicks()).toBe(1);
-    expect(await storedKicks(OTHER_DATE)).toBe(2);
+    expect(await getPregnancyDay(OTHER_DATE)).toBeUndefined();
   });
 
   it("write one at a time, and one opens on what the other owes", async () => {
