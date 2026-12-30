@@ -24,8 +24,7 @@ export default function PregnancyProgressRing({
   const ringOffset = ringCircumference * (1 - ringProgress);
   const ringEndColor = useMemo(
     () => interpolateHexColor(visuals.lilac, visuals.darkViolet, ringProgress),
-    // biome-ignore lint/nursery/useReactCompiler: an extra dependency is harmless here
-    [ringProgress, visuals.darkViolet, visuals.lilac],
+    [ringProgress],
   );
   const innerBubbleRadius =
     ringRadius - visuals.stroke * visuals.innerFillScale;

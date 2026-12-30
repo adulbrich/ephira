@@ -55,11 +55,14 @@
       // `npm run lint` fail on them.
       "preset": "recommended",
       "complexity": { "noUselessConstructor": "error" },
-      // Nursery rules can change between releases, which the pinned version
-      // covers.
+      // Rules here without a reason of their own came from the Expo ESLint
+      // preset. Nursery rules can change between releases, which the pinned
+      // version covers.
       "nursery": {
         "noExtendNative": "error",
         "noReactDirectStateMutation": "error",
+        "noUselessBind": "error",
+        "useConsistentUnicodeBom": "error",
         // The React Compiler's own checks. Each `biome-ignore` for it is either
         // a site #245 is to fix, or a pattern the compiler cannot know, and
         // says which.
@@ -103,5 +106,15 @@
       }
     }
   },
+  // `tsc` checks imports in TypeScript. Nothing else does in the scripts, and on
+  // TypeScript this rule misses names React does export, such as Fragment.
+  "overrides": [
+    {
+      "includes": ["**/*.js", "**/*.mjs"],
+      "linter": {
+        "rules": { "correctness": { "noUnresolvedImports": "error" } }
+      }
+    }
+  ],
   "assist": { "actions": { "source": { "organizeImports": "off" } } }
 }
