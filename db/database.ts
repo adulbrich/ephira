@@ -32,8 +32,8 @@ const db = getDrizzleDatabase();
 
 /**
  * `details` with one Entry's detail added, or as it was when the Entry has
- * none or its name is already there: the join repeats each Entry once for
- * every other Entry on its Day.
+ * none or its name is already there: the join repeats a Mood for every pairing
+ * of a Symptom and a Medication on its Day, and a Symptom likewise.
  */
 function addDetail(
   details: ExportEntryDetail[] | undefined,

@@ -23,7 +23,7 @@ describe("Export Data", () => {
 
       expect(
         screen.getByText(
-          /also includes any intercourse you logged and any pregnancy start date, days and appointments, whichever tracking mode is on\.$/,
+          /also includes any intercourse you logged and any pregnancy start or due date, days and appointments, whichever tracking mode is on\.$/,
         ),
       ).toBeTruthy();
     },

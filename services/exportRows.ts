@@ -3,6 +3,7 @@ import type {
   ExportData,
   ExportDayEntry,
   ExportEntryDetail,
+  ExportMedication,
   ExportPregnancyDay,
 } from "@/constants/Interfaces";
 import { formatAsISODate, parseISODate } from "@/utils/dates";
@@ -18,14 +19,6 @@ import { gestationalAge, type PregnancyAnchor } from "@/utils/pregnancyDates";
  * writes the file and hands it to the share sheet.
  */
 
-/** The name of a Medication, with whatever detail was recorded against it. */
-type LoggedMedication = {
-  name: string;
-  time_taken?: string;
-  notes?: string;
-  dose?: string;
-};
-
 /**
  * The time, dose and notes of a birth control Entry, as one phrase.
  *
@@ -33,7 +26,7 @@ type LoggedMedication = {
  * `Time Taken: {t} Notes: {n}` in the CSV and `Time: {t}, Notes: {n}` in the
  * PDF. It is one fact about one Entry, so it reads the same in both now.
  */
-export function birthControlDetail(medication: LoggedMedication): string {
+export function birthControlDetail(medication: ExportMedication): string {
   const parts: string[] = [];
   if (medication.time_taken) parts.push(`Time: ${medication.time_taken}`);
   if (medication.dose) parts.push(`Dose: ${medication.dose}`);
@@ -211,32 +204,42 @@ function cycleColumnsOf({ headers, dailyData }: ExportData): CycleColumn[] {
   const addIfFilled = (header: string, cell: CycleColumn["cell"]) => {
     if (entries.some((entry) => cell(entry) !== "")) add(header, cell);
   };
-  const addDetail = (
-    header: string,
-    detailOf: (entry: ExportDayEntry) => ExportEntryDetail | undefined,
+  /** A mark for each name, then its intensity and notes where recorded. */
+  const addEntries = (
+    kind: "symptom" | "mood",
+    names: string[],
+    loggedOn: (entry: ExportDayEntry) => string[],
+    detailsOn: (entry: ExportDayEntry) => ExportEntryDetail[] | undefined,
   ) => {
-    addIfFilled(`${header}.intensity`, (entry) =>
-      String(detailOf(entry)?.intensity ?? ""),
-    );
-    addIfFilled(`${header}.notes`, (entry) => csvText(detailOf(entry)?.notes));
+    for (const name of names) {
+      const detail = (entry: ExportDayEntry) =>
+        detailsOn(entry)?.find((recorded) => recorded.name === name);
+      add(`${kind}.${name}`, (entry) => mark(loggedOn(entry).includes(name)));
+      addIfFilled(`${kind}.${name}.intensity`, (entry) =>
+        String(detail(entry)?.intensity ?? ""),
+      );
+      addIfFilled(`${kind}.${name}.notes`, (entry) =>
+        csvText(detail(entry)?.notes),
+      );
+    }
   };
 
   addIfFilled("Cycle Start", (entry) => mark(entry.is_cycle_start));
   addIfFilled("Cycle End", (entry) => mark(entry.is_cycle_end));
   addIfFilled("Intercourse", (entry) => mark(entry.intercourse));
 
-  for (const name of headers.symptoms) {
-    add(`symptom.${name}`, (entry) => mark(entry.symptoms.includes(name)));
-    addDetail(`symptom.${name}`, (entry) =>
-      entry.symptom_details?.find((detail) => detail.name === name),
-    );
-  }
-  for (const name of headers.moods) {
-    add(`mood.${name}`, (entry) => mark(entry.moods.includes(name)));
-    addDetail(`mood.${name}`, (entry) =>
-      entry.mood_details?.find((detail) => detail.name === name),
-    );
-  }
+  addEntries(
+    "symptom",
+    headers.symptoms,
+    (entry) => entry.symptoms,
+    (entry) => entry.symptom_details,
+  );
+  addEntries(
+    "mood",
+    headers.moods,
+    (entry) => entry.moods,
+    (entry) => entry.mood_details,
+  );
   for (const name of headers.medications) {
     const logged = (entry: ExportDayEntry) =>
       entry.medications.find((medication) => medication.name === name);
@@ -490,7 +493,7 @@ const DATE_LABEL_OPTIONS: Intl.DateTimeFormatOptions = {
 };
 
 /**
- * The Pregnancy Anchor as the PDF prints it: both stored halves, then the due
+ * The Pregnancy Anchor as the PDF prints it: both halves, then the due
  * date they give, which is what a provider asks for.
  */
 export function anchorLines(

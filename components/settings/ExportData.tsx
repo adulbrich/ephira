@@ -29,7 +29,7 @@ const exportDescriptions: Record<string, string> = {
 // mode carries pregnancy data too. The file goes wherever the user shares it, so
 // they should know before they choose where.
 const exportContents =
-  "Each format also includes any intercourse you logged and any pregnancy start date, days and appointments, whichever tracking mode is on.";
+  "Each format also includes any intercourse you logged and any pregnancy start or due date, days and appointments, whichever tracking mode is on.";
 
 async function exportCsvOrJson(data: string, fileType: "csv" | "json") {
   const mimeType = fileType === "csv" ? "text/csv" : "application/json";

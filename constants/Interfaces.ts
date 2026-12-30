@@ -61,24 +61,22 @@ export interface ExportEntryDetail {
   notes?: string;
 }
 
+/** A logged Medication, with what was recorded on the Entry and its dose. */
+export interface ExportMedication {
+  name: string;
+  time_taken?: string;
+  notes?: string;
+  dose?: string;
+}
+
 export interface ExportDayEntry {
   date: string;
   flow_intensity: number;
   notes?: string;
   moods: string[];
   symptoms: string[];
-  medications: {
-    name: string;
-    time_taken?: string;
-    notes?: string;
-    dose?: string;
-  }[];
-  birth_control: {
-    name: string;
-    time_taken?: string;
-    notes?: string;
-    dose?: string;
-  }[];
+  medications: ExportMedication[];
+  birth_control: ExportMedication[];
   // Everything below is absent unless it carries something, so a Day without
   // it is written as it was before the export knew these fields.
   is_cycle_start?: true;
