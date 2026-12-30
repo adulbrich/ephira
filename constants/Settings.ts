@@ -4,6 +4,7 @@ export const SettingsKeys = {
   calendarFilters: "calendarFilters",
   databaseInitialSetup: "databaseInitialSetup",
   cyclePredictions: "cyclePredictions",
+  revokedPredictionChoiceRepaired: "revokedPredictionChoiceRepaired",
   notificationsEnabled: "notificationsEnabled",
   notificationSettings: "notificationSettings",
   activeBirthControlType: "activeBirthControlType",

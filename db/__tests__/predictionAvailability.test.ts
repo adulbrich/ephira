@@ -1,9 +1,14 @@
 import {
+  acknowledgeRestoredPredictions,
   applyPredictionChoice,
   loadPredictionAvailability,
+  loadPredictionPreferences,
   predictionAvailability,
+  predictionsWereRestored,
 } from "@/services/predictionAvailability";
+import { SettingsKeys } from "@/constants/Settings";
 import { insertDay } from "@/db/operations/days";
+import * as settings from "@/db/operations/settings";
 import { getAllDays } from "@/db/database";
 import {
   DEFAULT_CALENDAR_FILTERS,
@@ -177,5 +182,153 @@ describe("loadPredictionAvailability", () => {
     // Too little data gates what is shown; the choice is the user's.
     expect(await loadCyclePredictionChoice()).toBe(true);
     expect(await loadCalendarFilters()).toEqual(["Flow", PREDICTION_FILTER]);
+  });
+});
+
+/** Issue #314: 1.4.0 stored "off" itself, when Settings opened with too few Cycles. */
+describe("loading the preferences an older version left", () => {
+  const storeRevoked = async () => {
+    await settings.insertSetting(SettingsKeys.cyclePredictions, "false");
+    await changeFilters(["Flow"], { remove: PREDICTION_FILTER });
+  };
+
+  it("turns Predictions back on, filter included, when too few Cycles are logged", async () => {
+    await storeRevoked();
+
+    expect(await loadPredictionPreferences()).toEqual({
+      choice: true,
+      filters: ["Flow", PREDICTION_FILTER],
+    });
+    expect(await loadCyclePredictionChoice()).toBe(true);
+    expect(await loadCalendarFilters()).toEqual(["Flow", PREDICTION_FILTER]);
+  });
+
+  it("leaves them off once two Cycles exist, where the user could have chosen it", async () => {
+    await logTwoCycles();
+    await storeRevoked();
+
+    expect(await loadPredictionPreferences()).toEqual({
+      choice: false,
+      filters: ["Flow"],
+    });
+  });
+
+  it("leaves a choice made after the first launch", async () => {
+    await loadPredictionPreferences();
+    await storeRevoked();
+
+    expect((await loadPredictionPreferences()).choice).toBe(false);
+  });
+
+  it("says nothing of it where it turned nothing back on", async () => {
+    await loadPredictionPreferences();
+
+    expect(await predictionsWereRestored()).toBe(false);
+  });
+
+  it("gives a new install the defaults and no filter it did not have", async () => {
+    expect(await loadPredictionPreferences()).toEqual({
+      choice: true,
+      filters: [...DEFAULT_CALENDAR_FILTERS],
+    });
+  });
+
+  it("says it turned them back on at every launch until the user has read it", async () => {
+    await storeRevoked();
+    await loadPredictionPreferences();
+    await loadPredictionPreferences();
+    expect(await predictionsWereRestored()).toBe(true);
+
+    await acknowledgeRestoredPredictions();
+    await loadPredictionPreferences();
+
+    expect(await predictionsWereRestored()).toBe(false);
+  });
+
+  it("leaves them off when the user turns them off before reading it", async () => {
+    await storeRevoked();
+    await loadPredictionPreferences();
+    await storeRevoked();
+
+    expect((await loadPredictionPreferences()).choice).toBe(false);
+  });
+
+  it("counts one Cycle as too few", async () => {
+    for (const date of ["2026-01-01", "2026-01-02", "2026-01-03"]) {
+      await insertDay(date, 3, REFERENCE_DAY);
+    }
+    await storeRevoked();
+
+    expect((await loadPredictionPreferences()).choice).toBe(true);
+  });
+
+  it("keeps the user's filters when the repair cannot read them", async () => {
+    await storeRevoked();
+    const logged = jest.spyOn(console, "error").mockImplementation(() => {});
+    const { getSetting } = settings;
+    let failed = false;
+    const read = jest
+      .spyOn(settings, "getSetting")
+      .mockImplementation(async (name) => {
+        if (name === SettingsKeys.calendarFilters && !failed) {
+          failed = true;
+          throw new Error("disk I/O error");
+        }
+        return getSetting(name);
+      });
+
+    expect((await loadPredictionPreferences()).filters).toEqual(["Flow"]);
+
+    read.mockRestore();
+    logged.mockRestore();
+  });
+
+  it("still says so when the first launch stopped before the last write", async () => {
+    await storeRevoked();
+    const logged = jest.spyOn(console, "error").mockImplementation(() => {});
+    const { insertSetting } = settings;
+    let choiceStored = false;
+    const write = jest
+      .spyOn(settings, "insertSetting")
+      .mockImplementation(async (name, value) => {
+        if (choiceStored) throw new Error("disk I/O error");
+        await insertSetting(name, value);
+        choiceStored = name === SettingsKeys.cyclePredictions;
+      });
+    await loadPredictionPreferences();
+    write.mockRestore();
+    logged.mockRestore();
+
+    await loadPredictionPreferences();
+
+    expect(await loadCyclePredictionChoice()).toBe(true);
+    expect(await predictionsWereRestored()).toBe(true);
+  });
+
+  it("says nothing once the user has set the choice again", async () => {
+    await storeRevoked();
+    await loadPredictionPreferences();
+
+    await applyPredictionChoice({
+      choice: false,
+      filters: ["Flow"],
+      referenceDay: REFERENCE_DAY,
+    });
+
+    expect(await predictionsWereRestored()).toBe(false);
+  });
+
+  it("tries again at the next launch when the first one could not read", async () => {
+    await storeRevoked();
+    const logged = jest.spyOn(console, "error").mockImplementation(() => {});
+    const read = jest
+      .spyOn(settings, "getSetting")
+      .mockRejectedValueOnce(new Error("disk I/O error"));
+
+    expect((await loadPredictionPreferences()).choice).toBe(false);
+    expect((await loadPredictionPreferences()).choice).toBe(true);
+
+    read.mockRestore();
+    logged.mockRestore();
   });
 });

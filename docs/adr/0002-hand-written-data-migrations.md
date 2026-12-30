@@ -20,7 +20,7 @@ The schema does not change, so there is no diff for drizzle-kit to generate. The
 
 ## Rationale
 
-The alternative to amending the convention is routing around it: a repair that runs from application code at startup, which is a migration that has to work out for itself whether it has run before. The convention was written before this case existed; amending it is cheaper and more honest than pretending it still covers everything.
+The alternative to amending the convention is routing around it: a repair that runs from application code at startup, which is a migration that has to work out for itself whether it has run before. A repair that needs a rule only the app holds is the one exception (see Consequences). The convention was written before this case existed; amending it is cheaper and more honest than pretending it still covers everything.
 
 On not re-linking: the ids are gone, so matching would be a guess. Names are the only thing left to match on, and the catalogue is user-editable, so a wrong guess silently rewrites someone's health history and looks exactly like a right one. The data is already unreachable from the app. Deleting it acknowledges a loss that has already happened; re-linking would manufacture a record that was never true.
 
@@ -30,6 +30,7 @@ The snapshot copy is bookkeeping for drizzle-kit, not for the runtime. `useMigra
 
 - Hand-written migrations are not covered by drizzle-kit's guarantees, so each one gets a test. `db/__tests__/orphanedEntriesMigration.test.ts` seeds the damaged state with foreign keys off, replays just that migration, and checks `PRAGMA foreign_key_check` comes back empty.
 - Every future data migration must be idempotent, because a migration that has already run on some devices and not others is normal.
+- A repair that needs a rule only the app holds runs at startup instead, behind a stored marker. The one case so far turns Predictions back on where 1.4.0 turned them off (#314): it depends on how many complete Cycles are logged, and that count has one definition, in `services/cyclePredictionLogic.ts`, which SQL would have to copy.
 - Foreign keys stay off on device. Turning them on is a larger change with its own failure modes on existing installs, and is not required to fix this.
 
 ## When to revisit

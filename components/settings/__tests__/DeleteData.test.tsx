@@ -7,7 +7,9 @@ import {
 import { Alert } from "react-native";
 import { PaperProvider } from "react-native-paper";
 import DeleteData from "@/components/settings/DeleteData";
-import { TRACKING_MODES } from "@/constants/Settings";
+import { SettingsKeys, TRACKING_MODES } from "@/constants/Settings";
+import { insertSetting } from "@/db/operations/settings";
+import { loadPredictionPreferences } from "@/services/predictionAvailability";
 import {
   DATABASE_STEP,
   DeletionIncomplete,
@@ -189,6 +191,16 @@ describe("Delete Data", () => {
     await confirmDelete();
 
     expectScreensToLetGo();
+  });
+
+  it("records that a later Predictions off is the user's own", async () => {
+    // Deleting takes the repair's marker too. Left out, the next launch would
+    // turn Predictions back on for someone who had just turned them off.
+    await confirmDelete();
+    await settle();
+
+    await insertSetting(SettingsKeys.cyclePredictions, "false");
+    expect((await loadPredictionPreferences()).choice).toBe(false);
   });
 
   it("starts the app again from its first screen, as after a launch", async () => {

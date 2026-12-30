@@ -10,7 +10,9 @@
   `drizzle/meta/_journal.json` entry, a snapshot copied from the previous one
   with a fresh `id` and the previous `id` as `prevId`, and the import in
   `drizzle/migrations.js` (docs/adr/0002). `scripts/check-migrations.mjs` checks
-  that the four agree.
+  that the four agree. A repair that needs an app rule, such as what counts as a
+  Cycle, runs at startup behind a stored marker instead:
+  `loadPredictionPreferences` is the pattern.
 - **A migration on `origin/main` has shipped.** Devices that ran it never run it
   again, so write the next numbered migration instead of editing it. Every data
   migration is idempotent and has a test, because it runs on some devices and
