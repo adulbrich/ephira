@@ -8,12 +8,17 @@ import { refreshPredictions } from "@/services/cyclePredictions";
 import { NotificationService } from "@/services/notificationService";
 import { applyPredictionChoice } from "@/services/predictionAvailability";
 import { resetTestDatabase } from "@/__tests__/helpers/testDatabase";
+import { formatAsISODate } from "@/utils/dates";
 
 jest.mock("@/db/operations/setup", () =>
   jest.requireActual("@/__tests__/helpers/testDatabase"),
 );
 
-type Reminder = { identifier: string; content: { data?: { type?: string } } };
+type Reminder = {
+  identifier: string;
+  content: { data?: { type?: string } };
+  trigger: { date: Date };
+};
 
 let mockScheduled: Reminder[] = [];
 let mockNextId = 0;
@@ -33,10 +38,13 @@ jest.mock("expo-notifications", () => ({
         (reminder) => reminder.identifier !== identifier,
       );
     }),
-  scheduleNotificationAsync: ({ content }: Pick<Reminder, "content">) =>
+  scheduleNotificationAsync: ({
+    content,
+    trigger,
+  }: Omit<Reminder, "identifier">) =>
     mockLater(() => {
       const identifier = String(mockNextId++);
-      mockScheduled.push({ identifier, content });
+      mockScheduled.push({ identifier, content, trigger });
       return identifier;
     }),
 }));
@@ -110,22 +118,51 @@ describe("prediction reminders", () => {
   });
 });
 
+const today = new Date(2999, 1, 10);
+
+/** Two Cycles, 28 days apart, so the next one is due on 26 February. */
+async function logTwoCycles() {
+  for (const date of [
+    "2999-01-01",
+    "2999-01-02",
+    "2999-01-03",
+    "2999-01-29",
+    "2999-01-30",
+    "2999-01-31",
+  ]) {
+    await insertDay(date, 3, today);
+  }
+}
+
+describe("reminders 1.5.0 scheduled a day early", () => {
+  it("are replaced by ones counted from the day the Cycle is due", async () => {
+    await logTwoCycles();
+    await NotificationService.scheduleAllPredictionNotifications([
+      { date: "2999-02-25", confidence: 90 },
+    ]);
+
+    await refreshPredictions(today);
+
+    // One and three days before 26 February, 26 March and 23 April.
+    expect(
+      mockScheduled.map(({ trigger }) => formatAsISODate(trigger.date)).sort(),
+    ).toEqual([
+      "2999-02-23",
+      "2999-02-25",
+      "2999-03-23",
+      "2999-03-25",
+      "2999-04-20",
+      "2999-04-22",
+    ]);
+  });
+});
+
 describe("reminders once Predictions are turned off", () => {
-  const today = new Date(2999, 1, 10);
   const turnOff = () =>
     applyPredictionChoice({ choice: false, filters: [], referenceDay: today });
 
   beforeEach(async () => {
-    for (const date of [
-      "2999-01-01",
-      "2999-01-02",
-      "2999-01-03",
-      "2999-01-29",
-      "2999-01-30",
-      "2999-01-31",
-    ]) {
-      await insertDay(date, 3, today);
-    }
+    await logTwoCycles();
     await refreshPredictions(today);
     expect(mockScheduled).not.toEqual([]);
   });

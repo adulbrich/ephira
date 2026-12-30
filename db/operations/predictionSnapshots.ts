@@ -221,11 +221,11 @@ export const generateTestPredictionData = async (
     const daysAgo = 10 + i;
     const predictionDate = new Date(today);
     predictionDate.setDate(predictionDate.getDate() - daysAgo);
-    const predictionDateStr = predictionDate.toISOString().split("T")[0];
+    const predictionDateStr = formatAsISODate(predictionDate);
 
     const predictedDate = new Date(today);
     predictedDate.setDate(predictedDate.getDate() - (daysAgo - 5));
-    const predictedDateStr = predictedDate.toISOString().split("T")[0];
+    const predictedDateStr = formatAsISODate(predictedDate);
 
     // Determine if this prediction should be correct
     const isCorrect = i < correctCount;

@@ -49,8 +49,13 @@ module-level `const db = getDrizzleDatabase()` in each operations file runs, and
 
 `jest.globalSetup.js` pins every run to Europe/Berlin, a zone with an offset and
 a DST change, so a local day and a UTC day differ the way they do on a phone.
-Setting `process.env.TZ` inside a test file does nothing on Linux; to run code in
-another zone, see the boundaries runner in `.claude/skills/correctness-review/`.
+Setting `process.env.TZ` inside a test file does nothing, because a test sees a
+copy of `process.env`. A suite that needs another zone opts into
+`helpers/timeZoneEnvironment.js`, whose `setTimeZone(zone)` works, and asserts
+the zone took before relying on it
+(`services/__tests__/cyclePredictionTimezone.test.ts` is the example). To run
+code in another zone without writing a suite, see the boundaries runner in
+`.claude/skills/correctness-review/`.
 
 ## Rendering components
 

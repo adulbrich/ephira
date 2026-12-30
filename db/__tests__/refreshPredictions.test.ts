@@ -1,5 +1,10 @@
 import { SettingsKeys, TRACKING_MODES } from "@/constants/Settings";
 import { insertDay } from "@/db/operations/days";
+import {
+  checkPredictionAccuracy,
+  getPredictionAccuracy,
+  savePredictions,
+} from "@/db/operations/predictionSnapshots";
 import * as settings from "@/db/operations/settings";
 import { predictionSnapshots } from "@/db/schema";
 import { refreshPredictions } from "@/services/cyclePredictions";
@@ -214,6 +219,58 @@ describe("refreshPredictions", () => {
     ]);
 
     expect(events).toEqual(["start", "end", "start", "end"]);
+  });
+});
+
+describe("refreshPredictions over snapshots 1.5.0 dated a day early", () => {
+  // What 1.5.0 stored east of UTC for the Cycle these Days predict from the
+  // 26th to the 29th.
+  const SHIFTED = ["2026-03-25", "2026-03-26", "2026-03-27", "2026-03-28"];
+  const YESTERDAY = new Date(2026, 2, 14);
+
+  const datesMadeOn = (madeOn: string) =>
+    stored()
+      .filter((row) => row.prediction_made_date === madeOn)
+      .map((row) => row.predicted_date);
+
+  beforeEach(async () => {
+    await logTwoCycles();
+    const shifted = SHIFTED.map((date) => ({ date, confidence: 30 }));
+    await savePredictions(shifted, YESTERDAY);
+    await savePredictions(shifted, REFERENCE_DAY);
+  });
+
+  it("redates today's and leaves the earlier ones as they were made", async () => {
+    await refreshPredictions(REFERENCE_DAY);
+
+    expect(datesMadeOn("2026-03-15").slice(0, 5)).toEqual([
+      "2026-03-26",
+      "2026-03-27",
+      "2026-03-28",
+      "2026-03-29",
+      "2026-04-23",
+    ]);
+    expect(datesMadeOn("2026-03-14")).toEqual(SHIFTED);
+  });
+
+  it("counts an earlier one as a miss only once its Day is known to have no flow", async () => {
+    await refreshPredictions(REFERENCE_DAY);
+
+    for (const date of ["2026-03-26", "2026-03-27", "2026-03-28"]) {
+      await checkPredictionAccuracy(date, true, REFERENCE_DAY);
+    }
+    expect(await getPredictionAccuracy()).toEqual({
+      totalChecked: 6,
+      totalCorrect: 6,
+      accuracyPercentage: 100,
+    });
+
+    await checkPredictionAccuracy("2026-03-25", false, REFERENCE_DAY);
+    expect(await getPredictionAccuracy()).toEqual({
+      totalChecked: 7,
+      totalCorrect: 6,
+      accuracyPercentage: 86,
+    });
   });
 });
 
