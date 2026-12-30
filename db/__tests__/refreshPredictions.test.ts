@@ -1,4 +1,4 @@
-import { SettingsKeys } from "@/constants/Settings";
+import { SettingsKeys, TRACKING_MODES } from "@/constants/Settings";
 import { insertDay } from "@/db/operations/days";
 import * as settings from "@/db/operations/settings";
 import { predictionSnapshots } from "@/db/schema";
@@ -256,5 +256,32 @@ describe("refreshPredictions with Predictions turned off", () => {
     expect(stored()).toEqual([]);
     expect(mockScheduleNotifications).not.toHaveBeenCalled();
     expect(mockClearNotifications).not.toHaveBeenCalled();
+  });
+});
+
+describe("refreshPredictions in pregnancy mode", () => {
+  const setMode = (mode: string) =>
+    settings.insertSetting(SettingsKeys.trackingMode, mode);
+
+  beforeEach(async () => {
+    await logTwoCycles();
+    await setMode(TRACKING_MODES.PREGNANCY);
+  });
+
+  it("forecasts nothing, writes no snapshot and clears the reminders", async () => {
+    expect(await refreshPredictions(REFERENCE_DAY)).toEqual([]);
+    expect(stored()).toEqual([]);
+    expect(mockScheduleNotifications).not.toHaveBeenCalled();
+    expect(mockClearNotifications).toHaveBeenCalledTimes(1);
+  });
+
+  it("forecasts and schedules again back in cycle mode", async () => {
+    await refreshPredictions(REFERENCE_DAY);
+    await setMode(TRACKING_MODES.CYCLE);
+
+    const predictions = await refreshPredictions(REFERENCE_DAY);
+
+    expect(predictions.length).toBeGreaterThan(0);
+    expect(mockScheduleNotifications).toHaveBeenCalledWith(predictions);
   });
 });

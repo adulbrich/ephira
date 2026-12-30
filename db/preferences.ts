@@ -113,6 +113,16 @@ export async function readCyclePredictionChoice(): Promise<boolean> {
   return stored?.value !== JSON.stringify(false);
 }
 
+/**
+ * The tracking mode, for the forecast. It rejects when the mode cannot be
+ * read: taking the default would schedule period reminders in pregnancy mode.
+ */
+export async function readTrackingMode(): Promise<string> {
+  return (
+    (await getSetting(SettingsKeys.trackingMode))?.value || TRACKING_MODES.CYCLE
+  );
+}
+
 export function loadCalendarFilters(): Promise<string[]> {
   return loadJsonSetting<string[]>(
     SettingsKeys.calendarFilters,

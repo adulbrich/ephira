@@ -73,6 +73,16 @@ it("says nothing of it in pregnancy mode, which has no Predictions switch", asyn
   expect(screen.queryByText(HINT)).toBeNull();
 });
 
+it("says no period reminder is scheduled in pregnancy mode", async () => {
+  useTrackingMode.getState().setTrackingMode(TRACKING_MODES.PREGNANCY);
+
+  await openSection({ reminders: true, predictions: true });
+
+  expect(
+    screen.getByText("No period reminders are scheduled in pregnancy mode."),
+  ).toBeTruthy();
+});
+
 it("counts the scheduled reminders again when Predictions are turned off", async () => {
   mockScheduledCount = 6;
   await openSection({ reminders: true, predictions: true });
