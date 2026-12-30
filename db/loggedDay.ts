@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { getDrizzleDatabase } from "@/db/operations/setup";
 import {
   days,
@@ -56,20 +56,63 @@ export const emptyLoggedDay = (date: string): LoggedDay => ({
   medications: [],
 });
 
-/** The birth control entry among a day's Medications, if one was logged. */
+const isBirthControl = (medication: LoggedMedication) =>
+  birthControlOptions.includes(medication.name);
+
+/**
+ * The birth control entry the day view shows, if one was logged.
+ *
+ * A day can hold two: quick-log one method, switch, quick-log the other. The
+ * day view has room for one, so it shows the one logged last.
+ */
 export function birthControlIn(day: LoggedDay): LoggedMedication | null {
-  return (
-    day.medications.find((medication) =>
-      birthControlOptions.includes(medication.name),
-    ) ?? null
-  );
+  return day.medications.filter(isBirthControl).at(-1) ?? null;
 }
 
 /** Everything else, by name. */
 export function medicationsExcludingBirthControl(day: LoggedDay): string[] {
   return day.medications
-    .filter((medication) => !birthControlOptions.includes(medication.name))
+    .filter((medication) => !isBirthControl(medication))
     .map((medication) => medication.name);
+}
+
+/**
+ * The day with these Medications. Saving deletes any entry missing from the
+ * list, so every birth control entry is carried over, not only the one shown.
+ */
+export function withMedications(day: LoggedDay, names: string[]): LoggedDay {
+  return {
+    ...day,
+    medications: [
+      ...names.map((name) => ({ name })),
+      ...day.medications.filter(isBirthControl),
+    ],
+  };
+}
+
+/**
+ * The day with the birth control entry it shows replaced, or removed for null.
+ *
+ * Any other birth control entry stays: the user cannot see it, so did not ask
+ * for it to go. Changing to a method the day already holds keeps the detail
+ * logged with it, rather than the detail of the method being replaced.
+ */
+export function withBirthControl(
+  day: LoggedDay,
+  birthControl: LoggedMedication | null,
+): LoggedDay {
+  const shown = birthControlIn(day);
+  const others = day.medications.filter(({ name }) => name !== shown?.name);
+  if (!birthControl) return { ...day, medications: others };
+
+  const held = others.find(({ name }) => name === birthControl.name);
+  return {
+    ...day,
+    medications: [
+      ...others.filter((medication) => medication !== held),
+      held ?? birthControl,
+    ],
+  };
 }
 
 /**
@@ -137,7 +180,11 @@ export async function loadLoggedDay(date: string): Promise<LoggedDay> {
     with: {
       symptomEntries: { with: { symptom: true } },
       moodEntries: { with: { mood: true } },
-      medicationEntries: { with: { medication: true } },
+      // In the order they were logged, which birthControlIn relies on.
+      medicationEntries: {
+        with: { medication: true },
+        orderBy: asc(medicationEntries.id),
+      },
     },
   });
   if (!day) return emptyLoggedDay(date);

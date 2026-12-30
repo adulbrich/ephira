@@ -20,6 +20,8 @@ import {
   emptyLoggedDay,
   loadLoggedDay,
   medicationsExcludingBirthControl,
+  withBirthControl,
+  withMedications,
   type LoggedDay,
   type LoggedMedication,
 } from "@/db/loggedDay";
@@ -55,33 +57,14 @@ export default function DayView() {
     [],
   );
 
-  /** Medications and birth control share one list, so both writers rebuild it. */
   const setMedications = useCallback(
-    (names: string[]) =>
-      setDay((current) => {
-        const birthControl = birthControlIn(current);
-        return {
-          ...current,
-          medications: [
-            ...names.map((name) => ({ name })),
-            ...(birthControl ? [birthControl] : []),
-          ],
-        };
-      }),
+    (names: string[]) => setDay((current) => withMedications(current, names)),
     [],
   );
 
   const setBirthControl = useCallback(
     (birthControl: LoggedMedication | null) =>
-      setDay((current) => ({
-        ...current,
-        medications: [
-          ...medicationsExcludingBirthControl(current).map((name) => ({
-            name,
-          })),
-          ...(birthControl ? [birthControl] : []),
-        ],
-      })),
+      setDay((current) => withBirthControl(current, birthControl)),
     [],
   );
 
