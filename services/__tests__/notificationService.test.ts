@@ -1,0 +1,91 @@
+import {
+  DEFAULT_NOTIFICATION_SETTINGS,
+  type NotificationSettings,
+} from "@/constants/Notifications";
+import { NotificationService } from "@/services/notificationService";
+import { resetTestDatabase } from "@/__tests__/helpers/testDatabase";
+
+jest.mock("@/db/operations/setup", () =>
+  jest.requireActual("@/__tests__/helpers/testDatabase"),
+);
+
+type Reminder = { identifier: string; content: { data?: { type?: string } } };
+
+let mockScheduled: Reminder[] = [];
+let mockNextId = 0;
+
+/** Every native call answers later, which is what lets two runs overlap. */
+const mockLater = <T>(answer: () => T) =>
+  new Promise<T>((resolve) => setImmediate(() => resolve(answer())));
+
+jest.mock("expo-notifications", () => ({
+  SchedulableTriggerInputTypes: { DATE: "date" },
+  getPermissionsAsync: () => mockLater(() => ({ status: "granted" })),
+  getAllScheduledNotificationsAsync: () => mockLater(() => [...mockScheduled]),
+  cancelScheduledNotificationAsync: (identifier: string) =>
+    mockLater(() => {
+      mockScheduled = mockScheduled.filter(
+        (reminder) => reminder.identifier !== identifier,
+      );
+    }),
+  scheduleNotificationAsync: ({ content }: Pick<Reminder, "content">) =>
+    mockLater(() => {
+      const identifier = String(mockNextId++);
+      mockScheduled.push({ identifier, content });
+      return identifier;
+    }),
+}));
+
+/** Far enough ahead that no reminder's time has passed. */
+const FORECAST = [{ date: "2999-01-20", confidence: 90 }];
+
+const SETTINGS: NotificationSettings = {
+  ...DEFAULT_NOTIFICATION_SETTINGS,
+  enabled: true,
+  minConfidence: 0,
+  reminderDaysBefore: [1, 3],
+};
+
+beforeEach(async () => {
+  resetTestDatabase();
+  mockScheduled = [];
+  await NotificationService.saveNotificationSettings(SETTINGS);
+});
+
+describe("prediction reminders", () => {
+  it("schedules each reminder once when two refreshes overlap", async () => {
+    await Promise.all([
+      NotificationService.scheduleAllPredictionNotifications(FORECAST),
+      NotificationService.scheduleAllPredictionNotifications(FORECAST),
+    ]);
+
+    expect(mockScheduled).toHaveLength(2);
+  });
+
+  it("leaves none when reminders are turned off during a refresh", async () => {
+    const refresh =
+      NotificationService.scheduleAllPredictionNotifications(FORECAST);
+
+    await NotificationService.saveNotificationSettings({
+      ...SETTINGS,
+      enabled: false,
+    });
+    await NotificationService.clearAllPredictionNotifications();
+    await refresh;
+
+    expect(mockScheduled).toEqual([]);
+  });
+
+  it("clears reminders left scheduled after they were turned off", async () => {
+    // The app can close between saving "off" and clearing.
+    await NotificationService.scheduleAllPredictionNotifications(FORECAST);
+    await NotificationService.saveNotificationSettings({
+      ...SETTINGS,
+      enabled: false,
+    });
+
+    await NotificationService.scheduleAllPredictionNotifications(FORECAST);
+
+    expect(mockScheduled).toEqual([]);
+  });
+});

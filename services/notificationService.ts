@@ -8,11 +8,19 @@ import {
 } from "@/constants/Notifications";
 import { SettingsKeys } from "@/constants/Settings";
 import { getSetting, insertSetting } from "@/db/database";
+import { createTaskQueue } from "@/utils/taskQueue";
 
 /**
  * NotificationService - Handles all cycle prediction notification logic
  */
 class NotificationServiceClass {
+  /**
+   * Scheduling cancels the old reminders and then adds new ones, so two runs at
+   * once both cancel first and then both add. Clearing shares the queue: turning
+   * reminders off during a run would otherwise leave what it adds afterwards.
+   */
+  private readonly enqueue = createTaskQueue();
+
   /**
    * Get notification settings from storage
    */
@@ -93,15 +101,21 @@ class NotificationServiceClass {
   /**
    * Schedule all notifications for current predictions
    */
-  async scheduleAllPredictionNotifications(
+  scheduleAllPredictionNotifications(
     predictions: PredictedDate[],
   ): Promise<void> {
+    return this.enqueue(() => this.replaceReminders(predictions));
+  }
+
+  private async replaceReminders(predictions: PredictedDate[]): Promise<void> {
     try {
       // Get settings
       const settings = await this.getNotificationSettings();
 
       if (!settings.enabled) {
         console.log("[NotificationService] Notifications disabled in settings");
+        // Any still scheduled outlived the clear that turning them off runs.
+        await this.cancelReminders();
         return;
       }
 
@@ -113,7 +127,7 @@ class NotificationServiceClass {
       }
 
       // Cancel all existing cycle prediction notifications first
-      await this.clearAllPredictionNotifications();
+      await this.cancelReminders();
 
       // Get first day of each predicted cycle
       const firstDays = this.getFirstDaysOfCycles(predictions);
@@ -204,7 +218,11 @@ class NotificationServiceClass {
   /**
    * Clear all cycle prediction notifications
    */
-  async clearAllPredictionNotifications(): Promise<void> {
+  clearAllPredictionNotifications(): Promise<void> {
+    return this.enqueue(() => this.cancelReminders());
+  }
+
+  private async cancelReminders(): Promise<void> {
     try {
       const scheduled = await Notifications.getAllScheduledNotificationsAsync();
 

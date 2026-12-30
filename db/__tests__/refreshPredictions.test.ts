@@ -43,7 +43,7 @@ async function logTwoCycles() {
 
 beforeEach(() => {
   resetTestDatabase();
-  mockScheduleNotifications.mockClear();
+  mockScheduleNotifications.mockReset();
 });
 
 describe("refreshPredictions", () => {
@@ -180,5 +180,34 @@ describe("refreshPredictions", () => {
     const predictions = await refreshPredictions(REFERENCE_DAY);
 
     expect(predictions.length).toBeGreaterThan(0);
+  });
+
+  it("stores one forecast when two screens refresh at once", async () => {
+    await logTwoCycles();
+
+    const [first, second] = await Promise.all([
+      refreshPredictions(REFERENCE_DAY),
+      refreshPredictions(REFERENCE_DAY),
+    ]);
+
+    expect(second).toEqual(first);
+    expect(stored().length).toBe(first.length);
+  });
+
+  it("finishes one refresh before the next starts", async () => {
+    await logTwoCycles();
+    const events: string[] = [];
+    mockScheduleNotifications.mockImplementation(async () => {
+      events.push("start");
+      await new Promise((resolve) => setImmediate(resolve));
+      events.push("end");
+    });
+
+    await Promise.all([
+      refreshPredictions(REFERENCE_DAY),
+      refreshPredictions(REFERENCE_DAY),
+    ]);
+
+    expect(events).toEqual(["start", "end", "start", "end"]);
   });
 });

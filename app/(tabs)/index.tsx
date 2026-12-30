@@ -47,7 +47,11 @@ export default function HomeScreen() {
   useEffect(() => {
     refreshPredictions(today)
       .then(setPredictedCycle)
-      .catch(() => setPredictedCycle([]));
+      .catch(() => {
+        // Keep the last forecast, which is likelier right than none. The error
+        // stays out of the log: a failed query's message carries its values.
+        console.error("Could not refresh the forecast");
+      });
   }, [databaseChange, today, setPredictedCycle]);
 
   // Load active BC type and today's log status
