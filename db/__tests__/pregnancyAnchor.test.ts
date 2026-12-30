@@ -77,11 +77,10 @@ describe("loadPregnancyAnchor", () => {
 });
 
 describe("a pregnancy past full term", () => {
-  it("stores the largest week setup accepts, and reads it back", async () => {
-    // MAX_GESTATION_OFFSET_DAYS was 280 while setup accepted 42 weeks, which
-    // is 294 days. Entering 42 weeks produced an offset every reader then
-    // rejected as out of range, so it silently became the default and the app
-    // reopened showing week 3.
+  it("stores the most weeks and days setup accepts, and reads them back", async () => {
+    // MAX_GESTATION_OFFSET_DAYS was 280 while setup accepted 42 weeks. Every
+    // reader then rejected the offset as out of range, so it silently became
+    // the default and the app reopened showing week 3.
     const anchor = anchorFromSetupAnswer(
       {
         method: "weeksPregnant",
@@ -94,20 +93,39 @@ describe("a pregnancy past full term", () => {
 
     const loaded = await loadPregnancyAnchor();
 
-    expect(loaded.gestationOffsetDays).toBe(anchor.gestationOffsetDays);
-    expect(setupDefaultsFromAnchor(loaded, REFERENCE).weeks).toBe(
-      MAX_PREGNANCY_WEEK_INPUT,
-    );
+    expect(loaded).toEqual(anchor);
+    expect(setupDefaultsFromAnchor(loaded, REFERENCE)).toMatchObject({
+      weeks: MAX_PREGNANCY_WEEK_INPUT,
+      days: MAX_DAY_IN_WEEK_INPUT,
+    });
   });
 
-  it("round-trips through setup without changing the stored anchor", async () => {
-    // Week 43: the dialog showed 42 and then refused to save it, so editing
-    // the start date was impossible once a pregnancy ran past its due date.
-    const anchor = anchorFromSetupAnswer(
-      { method: "weeksPregnant", weeks: 43, days: 0 },
+  it("opens on weeks and days setup accepts for one stored long ago", async () => {
+    // 1.5.0 read back at most 294 days. A month later that is past what the
+    // control offers.
+    await savePregnancyAnchor({
+      startDateIso: "2026-07-15",
+      gestationOffsetDays: 294,
+    });
+
+    const shown = setupDefaultsFromAnchor(
+      await loadPregnancyAnchor(),
       REFERENCE,
     );
-    await savePregnancyAnchor(anchor);
+
+    expect(shown).toMatchObject({
+      weeks: MAX_PREGNANCY_WEEK_INPUT,
+      days: MAX_DAY_IN_WEEK_INPUT,
+    });
+  });
+
+  it("can be saved again from what setup opens on", async () => {
+    // 43 weeks: the dialog showed 42 and then refused to save it, so editing
+    // the start date was impossible once a pregnancy ran past its due date.
+    await savePregnancyAnchor({
+      startDateIso: "2026-08-08",
+      gestationOffsetDays: 294,
+    });
 
     const loaded = await loadPregnancyAnchor();
     const shown = setupDefaultsFromAnchor(loaded, REFERENCE);
