@@ -396,7 +396,10 @@ describe("the saver's timing rules", () => {
   };
 
   it("collapses a burst of edits into one write", async () => {
-    const saver = createLoggedDaySaver({ now: () => CHECKED_ON });
+    const saver = createLoggedDaySaver({
+      now: () => CHECKED_ON,
+      onFlowSaved: jest.fn(),
+    });
     saver.reset(emptyLoggedDay(DATE));
 
     const first = saver.schedule(aDay({ flow: 1 }));
@@ -412,7 +415,10 @@ describe("the saver's timing rules", () => {
   });
 
   it("does not write when nothing changed", async () => {
-    const saver = createLoggedDaySaver({ now: () => CHECKED_ON });
+    const saver = createLoggedDaySaver({
+      now: () => CHECKED_ON,
+      onFlowSaved: jest.fn(),
+    });
     const day = aDay({ flow: 2 });
     saver.reset(day);
 
@@ -425,7 +431,10 @@ describe("the saver's timing rules", () => {
   it("refuses to save a day other than the one currently open", async () => {
     // The user switched days mid-debounce. Writing the old snapshot now would
     // write it against whichever day is open.
-    const saver = createLoggedDaySaver({ now: () => CHECKED_ON });
+    const saver = createLoggedDaySaver({
+      now: () => CHECKED_ON,
+      onFlowSaved: jest.fn(),
+    });
     saver.reset(emptyLoggedDay("2026-04-02"));
 
     const outcome = await saver.schedule(aDay({ flow: 3 }));
@@ -435,7 +444,10 @@ describe("the saver's timing rules", () => {
   });
 
   it("moves its baseline forward after a successful save", async () => {
-    const saver = createLoggedDaySaver({ now: () => CHECKED_ON });
+    const saver = createLoggedDaySaver({
+      now: () => CHECKED_ON,
+      onFlowSaved: jest.fn(),
+    });
     saver.reset(emptyLoggedDay(DATE));
 
     const saved = saver.schedule(aDay({ flow: 3 }));
@@ -446,7 +458,10 @@ describe("the saver's timing rules", () => {
   });
 
   it("cancels a pending write", async () => {
-    const saver = createLoggedDaySaver({ now: () => CHECKED_ON });
+    const saver = createLoggedDaySaver({
+      now: () => CHECKED_ON,
+      onFlowSaved: jest.fn(),
+    });
     saver.reset(emptyLoggedDay(DATE));
 
     const pending = saver.schedule(aDay({ flow: 3 }));
@@ -461,7 +476,10 @@ describe("the saver's timing rules", () => {
     // The report: select a flow, tap another day inside the 100ms debounce,
     // and the flow was silently discarded (#162). The user's edit was to the
     // old day, and writing the old snapshot to the old date is correct.
-    const saver = createLoggedDaySaver({ now: () => CHECKED_ON });
+    const saver = createLoggedDaySaver({
+      now: () => CHECKED_ON,
+      onFlowSaved: jest.fn(),
+    });
     saver.reset(emptyLoggedDay(DATE));
 
     const pending = saver.schedule(aDay({ flow: 3 }));
@@ -476,7 +494,10 @@ describe("the saver's timing rules", () => {
     // DayView flushes in the load effect's cleanup, so the flush starts before
     // loadLoggedDay resolves and calls reset for the new day. The flushed
     // write must still land on the day it was made against.
-    const saver = createLoggedDaySaver({ now: () => CHECKED_ON });
+    const saver = createLoggedDaySaver({
+      now: () => CHECKED_ON,
+      onFlowSaved: jest.fn(),
+    });
     saver.reset(emptyLoggedDay(DATE));
 
     const pending = saver.schedule(aDay({ flow: 3 }));
@@ -493,7 +514,10 @@ describe("the saver's timing rules", () => {
     // The flush settles after the new day's reset, so the baseline has to be
     // the new day's real contents, not the snapshot the flush just wrote.
     const newDay = aDay({ date: OTHER_DATE, flow: 1 });
-    const saver = createLoggedDaySaver({ now: () => CHECKED_ON });
+    const saver = createLoggedDaySaver({
+      now: () => CHECKED_ON,
+      onFlowSaved: jest.fn(),
+    });
     saver.reset(emptyLoggedDay(DATE));
 
     saver.schedule(aDay({ flow: 3 }));
@@ -516,7 +540,10 @@ describe("the saver's timing rules", () => {
     // Select Heavy, change your mind back to None inside the debounce. The
     // second schedule sees nothing changed against the baseline, and the
     // first write must not still be armed behind it (#214).
-    const saver = createLoggedDaySaver({ now: () => CHECKED_ON });
+    const saver = createLoggedDaySaver({
+      now: () => CHECKED_ON,
+      onFlowSaved: jest.fn(),
+    });
     const none = emptyLoggedDay(DATE);
     saver.reset(none);
 
@@ -539,7 +566,10 @@ describe("the saver's timing rules", () => {
     // The asymmetry. `unchanged` means there is nothing left to write, so it
     // disarms. `wrong-day` means the edit belongs to another day, and
     // disarming there is #162.
-    const saver = createLoggedDaySaver({ now: () => CHECKED_ON });
+    const saver = createLoggedDaySaver({
+      now: () => CHECKED_ON,
+      onFlowSaved: jest.fn(),
+    });
     saver.reset(emptyLoggedDay(DATE));
 
     const pending = saver.schedule(aDay({ flow: 3 }));
@@ -552,7 +582,10 @@ describe("the saver's timing rules", () => {
   });
 
   it("has nothing to flush when no write is pending", async () => {
-    const saver = createLoggedDaySaver({ now: () => CHECKED_ON });
+    const saver = createLoggedDaySaver({
+      now: () => CHECKED_ON,
+      onFlowSaved: jest.fn(),
+    });
     saver.reset(emptyLoggedDay(DATE));
 
     expect((await saver.flush()).status).toBe("unchanged");
@@ -563,7 +596,10 @@ describe("the saver's timing rules", () => {
     // Narrower than the debounce window #214 closed: the timer has fired and
     // saveLoggedDay is midway through its queries, so there is no timer left
     // to disarm. The write still has to converge on what the user last chose.
-    const saver = createLoggedDaySaver({ now: () => CHECKED_ON });
+    const saver = createLoggedDaySaver({
+      now: () => CHECKED_ON,
+      onFlowSaved: jest.fn(),
+    });
     const baseline = { ...emptyLoggedDay(DATE), flow: 0 };
     await saveLoggedDay(baseline, CHECKED_ON);
     saver.reset(baseline);
@@ -580,7 +616,10 @@ describe("the saver's timing rules", () => {
   });
 
   it("does not drop a different edit made while the save is running", async () => {
-    const saver = createLoggedDaySaver({ now: () => CHECKED_ON });
+    const saver = createLoggedDaySaver({
+      now: () => CHECKED_ON,
+      onFlowSaved: jest.fn(),
+    });
     const baseline = { ...emptyLoggedDay(DATE), flow: 0 };
     await saveLoggedDay(baseline, CHECKED_ON);
     saver.reset(baseline);
@@ -598,7 +637,10 @@ describe("the saver's timing rules", () => {
   });
 
   it("writes once when nothing follows the save", async () => {
-    const saver = createLoggedDaySaver({ now: () => CHECKED_ON });
+    const saver = createLoggedDaySaver({
+      now: () => CHECKED_ON,
+      onFlowSaved: jest.fn(),
+    });
     const baseline = { ...emptyLoggedDay(DATE), flow: 0 };
     saver.reset(baseline);
 
@@ -654,7 +696,10 @@ describe("the saver's timing rules", () => {
   });
 
   it("reports a failure rather than throwing at the caller", async () => {
-    const saver = createLoggedDaySaver({ now: () => CHECKED_ON });
+    const saver = createLoggedDaySaver({
+      now: () => CHECKED_ON,
+      onFlowSaved: jest.fn(),
+    });
     saver.reset(emptyLoggedDay(DATE));
 
     const outcome = saver.schedule(aDay({ date: DATE, flow: NaN }));

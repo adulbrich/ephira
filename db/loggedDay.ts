@@ -493,7 +493,7 @@ export function createLoggedDaySaver(options: {
    * not per `schedule`: the pass that corrects a revert made mid-write answers
    * to no caller.
    */
-  onFlowSaved?: () => void;
+  onFlowSaved: () => void;
   delayMs?: number;
 }): LoggedDaySaver {
   const { now, onFlowSaved } = options;
@@ -542,7 +542,7 @@ export function createLoggedDaySaver(options: {
     } finally {
       inFlight = false;
     }
-    if (flowMoved(previous, day)) onFlowSaved?.();
+    if (flowMoved(previous, day)) onFlowSaved();
   };
 
   /**
