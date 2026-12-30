@@ -53,6 +53,25 @@ export function loadTrackingMode(): Promise<string> {
 }
 
 /**
+ * The stored value, or `undefined` when there is none or it will not parse.
+ * Rejects when it cannot be read.
+ */
+async function readJsonSetting<T>(
+  key: string,
+  isValid: (value: unknown) => value is T,
+): Promise<T | undefined> {
+  const stored = await getSetting(key);
+  if (stored?.value === undefined || stored?.value === null) return undefined;
+
+  try {
+    const parsed: unknown = JSON.parse(stored.value);
+    return isValid(parsed) ? parsed : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * Reads a stored JSON setting, writing the default down if there is none.
  *
  * A default that is never persisted is not a choice on record: every read has
@@ -71,16 +90,8 @@ async function loadJsonSetting<T>(
   isValid: (value: unknown) => value is T,
 ): Promise<T> {
   try {
-    const stored = await getSetting(key);
-
-    if (stored?.value !== undefined && stored?.value !== null) {
-      try {
-        const parsed: unknown = JSON.parse(stored.value);
-        if (isValid(parsed)) return parsed;
-      } catch {
-        // fall through to the default
-      }
-    }
+    const stored = await readJsonSetting(key, isValid);
+    if (stored !== undefined) return stored;
 
     await insertSetting(key, JSON.stringify(fallback));
     return fallback;
@@ -113,11 +124,25 @@ export async function readCyclePredictionChoice(): Promise<boolean> {
   return stored?.value !== JSON.stringify(false);
 }
 
+const isFilterList = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((item) => typeof item === "string");
+
 export function loadCalendarFilters(): Promise<string[]> {
   return loadJsonSetting<string[]>(
     SettingsKeys.calendarFilters,
     [...DEFAULT_CALENDAR_FILTERS],
-    (value): value is string[] =>
-      Array.isArray(value) && value.every((item) => typeof item === "string"),
+    isFilterList,
+  );
+}
+
+/**
+ * The same list, for a caller that writes it back. It rejects when the list
+ * cannot be read: the default would replace what the user selected.
+ */
+export async function readCalendarFilters(): Promise<string[]> {
+  return (
+    (await readJsonSetting(SettingsKeys.calendarFilters, isFilterList)) ?? [
+      ...DEFAULT_CALENDAR_FILTERS,
+    ]
   );
 }

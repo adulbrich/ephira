@@ -11,6 +11,7 @@ import { getSetting, insertSetting } from "@/db/operations/settings";
 import {
   loadCalendarFilters,
   loadCyclePredictionChoice,
+  readCalendarFilters,
   readCyclePredictionChoice,
 } from "@/db/preferences";
 import { SettingsKeys } from "@/constants/Settings";
@@ -121,7 +122,7 @@ async function repairRevokedChoice(): Promise<void> {
     !(await loadPredictionAvailability()).hasEnough;
 
   if (restore) {
-    await changeFilters(await loadCalendarFilters(), {
+    await changeFilters(await readCalendarFilters(), {
       add: PREDICTION_FILTER,
     });
     await insertSetting(SettingsKeys.cyclePredictions, JSON.stringify(true));

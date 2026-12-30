@@ -262,6 +262,27 @@ describe("loading the preferences an older version left", () => {
     expect((await loadPredictionPreferences()).choice).toBe(true);
   });
 
+  it("keeps the user's filters when the repair cannot read them", async () => {
+    await storeRevoked();
+    const logged = jest.spyOn(console, "error").mockImplementation(() => {});
+    const { getSetting } = settings;
+    let failed = false;
+    const read = jest
+      .spyOn(settings, "getSetting")
+      .mockImplementation(async (name) => {
+        if (name === SettingsKeys.calendarFilters && !failed) {
+          failed = true;
+          throw new Error("disk I/O error");
+        }
+        return getSetting(name);
+      });
+
+    expect((await loadPredictionPreferences()).filters).toEqual(["Flow"]);
+
+    read.mockRestore();
+    logged.mockRestore();
+  });
+
   it("tries again at the next launch when the first one could not read", async () => {
     await storeRevoked();
     const logged = jest.spyOn(console, "error").mockImplementation(() => {});
