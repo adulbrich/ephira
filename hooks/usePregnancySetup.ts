@@ -229,7 +229,7 @@ export function usePregnancySetup({
         answer,
         answer.method === "weeksPregnant" && weeksGivenOn
           ? parseISODate(weeksGivenOn)
-          : today,
+          : getToday(),
       );
 
       await savePregnancyAnchor(anchor);
@@ -246,7 +246,6 @@ export function usePregnancySetup({
     notSurePath,
     onSaved,
     setupMethod,
-    today,
     weeksGivenOn,
     weeksInput,
   ]);
