@@ -18,5 +18,14 @@
   },
   "devDependencies": {
     "@tailwindcss/typography": "^0.5.20"
+  },
+  "overrides": {
+    "@tailwindcss/typography": {
+      "postcss-selector-parser": "^6.1.6"
+    },
+    "svgo": {
+      "css-select": "^7.0.0",
+      "css-what": "^8.1.0"
+    }
   }
 }

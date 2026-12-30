@@ -1,7 +1,7 @@
 // Formatting and linting. Pinned: a Biome release that changes a formatting
 // default would produce exactly the churn this migration avoided.
 {
-  "$schema": "https://biomejs.dev/schemas/2.5.9/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": {
     "includes": [
@@ -14,7 +14,10 @@
       "!.expo",
       "!android",
       "!ios",
-      "!credentials"
+      "!credentials",
+      // Biome formats these from 2.6 on. Prose wraps by hand here.
+      "!**/*.md",
+      "!**/*.yml"
     ]
   },
   "formatter": {
@@ -54,6 +57,12 @@
         "useExhaustiveDependencies": {
           "level": "error",
           "options": { "reportUnnecessaryDependencies": false }
+        },
+        // Raw text outside a Text throws on a device. These Paper components
+        // wrap their children in one.
+        "noReactNativeRawText": {
+          "level": "error",
+          "options": { "skip": ["Button", "Chip", "Dialog.Title"] }
         }
       }
     }

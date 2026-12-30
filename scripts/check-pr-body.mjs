@@ -50,9 +50,20 @@ export function isUiPath(path) {
   return UI_PATH.test(path) && !NOT_UI.test(path);
 }
 
+/** `text` without its comments, including one that removing another forms. */
+function withoutComments(text) {
+  let before;
+  let after = text;
+  do {
+    before = after;
+    after = before.replace(COMMENT, "");
+  } while (after !== before);
+  return after;
+}
+
 /** The text under `## <title>` with comments removed, or null if absent. */
 function section(body, title) {
-  const text = body.replace(COMMENT, "");
+  const text = withoutComments(body);
   const heading = new RegExp(`^##\\s+${title}\\s*$`, "m").exec(text);
   if (!heading) {
     return null;
