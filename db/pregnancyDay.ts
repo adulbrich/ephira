@@ -101,7 +101,7 @@ async function write({ opened, day }: Edit): Promise<PregnancyDaySaveOutcome> {
   }
   // Days closed with an edit still owed too: it is compared when its turn comes.
   const owing = owed.map((edit) => edit.opened);
-  for (const each of [opened, ...openDays, ...owing]) {
+  for (const each of [...openDays, ...owing]) {
     if (each.date === day.date) each.stored = day;
   }
   return { status: "saved" };
