@@ -257,7 +257,9 @@ export function generatePredictions(
       d.setDate(d.getDate() + day);
       if (d > referenceDate) {
         predictedDates.push({
-          date: d.toISOString().split("T")[0],
+          // Local, not UTC. toISOString dated every predicted day a day early
+          // east of UTC, and snapshots stored by 1.5.0 and earlier keep that.
+          date: formatAsISODate(d),
           confidence: cycleConfidence,
         });
       }

@@ -1,4 +1,5 @@
 import {
+  generateTestPredictionData,
   getPredictionAccuracy,
   savePredictions,
   checkPredictionAccuracy,
@@ -200,5 +201,27 @@ describe("savePredictions", () => {
     await savePredictions([], MARCH_1);
 
     expect(storedSnapshots()).toEqual([]);
+  });
+});
+
+describe("generateTestPredictionData", () => {
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  it("dates its history by the local day", async () => {
+    // Half past midnight in Berlin is still the 14th in UTC.
+    jest.useFakeTimers({ now: new Date(2026, 2, 15, 0, 30) });
+    jest.spyOn(console, "log").mockImplementation(() => {});
+
+    await generateTestPredictionData();
+
+    // The newest was made ten days ago, about five days ago.
+    expect(storedSnapshots().at(-1)).toMatchObject({
+      prediction_made_date: "2026-03-05",
+      predicted_date: "2026-03-10",
+      checked_date: "2026-03-10",
+    });
   });
 });
