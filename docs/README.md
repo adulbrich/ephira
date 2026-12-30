@@ -42,6 +42,7 @@ Inside of your Astro project, you'll see the following folders and files:
 ├── src/
 │   ├── assets/
 │   │   ├── app-store-badge.svg
+│   │   ├── google-play-badge.png
 │   │   ├── logo.png
 │   │   ├── logo_x10.png
 │   │   └── screens/
