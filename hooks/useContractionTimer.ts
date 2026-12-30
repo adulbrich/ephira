@@ -11,6 +11,7 @@ export function useContractionTimer() {
 
   useEffect(() => {
     if (!isRunning || startAt === null) {
+      // biome-ignore lint/nursery/useReactCompiler: sets state in an effect (#245)
       setElapsedMs(0);
       return;
     }

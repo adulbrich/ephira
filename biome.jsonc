@@ -35,12 +35,45 @@
       "nativeFabricUIManager"
     ]
   },
+  // Rules Biome does not ship, written here. TypeScript only: the config files
+  // at the root are CommonJS.
+  "plugins": [
+    {
+      "path": "./scripts/lint/no-require.grit",
+      "includes": ["**/*.ts", "**/*.tsx"]
+    },
+    {
+      "path": "./scripts/lint/static-env.grit",
+      "includes": ["**/*.ts", "**/*.tsx"]
+    }
+  ],
   "linter": {
     "enabled": true,
     "domains": { "react": "recommended" },
     "rules": {
       "preset": "recommended",
+      // Nursery rules can change between releases, which the pinned version
+      // covers.
+      "nursery": {
+        "noExtendNative": "error",
+        "noReactDirectStateMutation": "error",
+        // The React Compiler's own checks. Each `biome-ignore` for it is either
+        // a site #245 is to fix, or a pattern the compiler cannot know, and
+        // says which.
+        "useReactCompiler": "error",
+        // Reading a name a module does not export gives undefined. That is how
+        // the SDK 54 expo-file-system move broke export in a shipped release.
+        // This checks the repo's own modules, JavaScript included; `tsc` checks
+        // packages, which Biome does not look inside.
+        "useValidNamespaceImports": "error"
+      },
+      "style": {
+        "useConsistentArrayType": "error",
+        "useImportsFirst": "error"
+      },
       "suspicious": {
+        "noUnusedExpressions": "error",
+        "noVar": "error",
         // On since #228 burned down all 25 sites. Two of them were hiding
         // real defects rather than being merely lazy: nine `as any` route
         // casts were silencing a stale generated `.expo/types/router.d.ts`

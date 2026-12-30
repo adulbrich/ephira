@@ -239,6 +239,7 @@ export function usePregnancySetup({
       setSaving(false);
     }
   }, [
+    // biome-ignore lint/nursery/useReactCompiler: an extra dependency is harmless here
     conceptionDateInput,
     daysInput,
     dueDateInput,

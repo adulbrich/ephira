@@ -124,6 +124,7 @@ function PasswordDialog({
 
   useEffect(() => {
     if (confirmPassword !== "" && password !== confirmPassword) {
+      // biome-ignore lint/nursery/useReactCompiler: sets state in an effect (#245)
       setPasswordError(true);
     } else {
       setPasswordError(false);

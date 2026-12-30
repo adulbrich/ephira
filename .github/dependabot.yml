@@ -38,7 +38,6 @@ updates:
           - "@expo/*"
           - "jest-expo"
           - "babel-preset-expo"
-          - "eslint-config-expo"
           - "react"
           - "react-dom"
           - "react-native"
@@ -60,8 +59,6 @@ updates:
       - dependency-name: "jest-expo"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
       - dependency-name: "babel-preset-expo"
-        update-types: ["version-update:semver-major", "version-update:semver-minor"]
-      - dependency-name: "eslint-config-expo"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
       - dependency-name: "react"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]

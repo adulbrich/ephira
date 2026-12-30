@@ -31,6 +31,7 @@ export default function FadeInView({
 
   useEffect(() => {
     if (isFocused) {
+      // biome-ignore lint/nursery/useReactCompiler: a Reanimated shared value is made to be written
       opacity.value = 0;
       opacity.value = withTiming(1, {
         duration: duration,

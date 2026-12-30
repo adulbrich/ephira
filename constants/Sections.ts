@@ -26,7 +26,6 @@ export const Section = {
 
 // The value and the type of a Section are the same thing; naming them apart
 // would mean writing SectionId at every use site.
-// eslint-disable-next-line @typescript-eslint/no-redeclare
 export type Section = (typeof Section)[keyof typeof Section];
 
 /** The Sections cycle mode renders, in the order the day view shows them. */

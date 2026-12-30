@@ -28,7 +28,7 @@ data.
      show partial data.
    - Remove the call when you are done. A commit that keeps it fails CI: an
      `import` of a module the repository lacks fails typecheck, and a `require`
-     fails ESLint's `no-require-imports`.
+     fails lint (`scripts/lint/no-require.grit`).
 3. **Clean the status bar.**
    `xcrun simctl status_bar <udid> override --time 9:41 --batteryState charged --batteryLevel 100`.
    A relaunch through another app can leave a "Settings" breadcrumb in the status
