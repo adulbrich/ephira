@@ -6,6 +6,7 @@ import { SettingsKeys } from "@/constants/Settings";
 import { birthControlOptions } from "@/constants/BirthControlTypes";
 import { getSetting, updateSetting } from "@/db/operations/settings";
 import { LONG_TERM_BC_TYPES } from "@/db/quickBirthControl";
+import { useDatabaseChangeNotifier } from "@/stores/calendar-storage";
 
 const BC_DESCRIPTIONS: Record<string, string> = {
   Pill: "Taken daily.",
@@ -15,6 +16,15 @@ const BC_DESCRIPTIONS: Record<string, string> = {
   IUD: "Long-term. No daily logging needed.",
   Implant: "Long-term. No daily logging needed.",
 };
+
+/**
+ * Home stays mounted behind Settings and reads the method again only on the
+ * database-change signal. It comes after the write, or Home reads the old one.
+ */
+async function saveActiveType(type: string) {
+  await updateSetting(SettingsKeys.activeBirthControlType, type);
+  useDatabaseChangeNotifier.getState().setDatabaseChange(Date.now().toString());
+}
 
 export default function BirthControlSettings() {
   const theme = useTheme();
@@ -29,11 +39,7 @@ export default function BirthControlSettings() {
   const handleSelect = async (type: string) => {
     const next = type === activeType ? null : type;
     setActiveType(next);
-    if (next) {
-      await updateSetting(SettingsKeys.activeBirthControlType, next);
-    } else {
-      await updateSetting(SettingsKeys.activeBirthControlType, "");
-    }
+    await saveActiveType(next ?? "");
   };
 
   const title = activeType
