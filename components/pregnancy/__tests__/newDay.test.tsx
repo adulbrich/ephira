@@ -121,8 +121,9 @@ describe("with setup open when the day changes", () => {
     await fireEvent.press(screen.getByText("Edit Pregnancy Start"));
     await fireEvent.press(screen.getByText("I know how far along I am"));
   };
-  /** The plus button under Days. */
-  const addDay = () => fireEvent.press(screen.getAllByTestId("icon-button")[3]);
+  /** The steppers' buttons: minus and plus for weeks, then for days. */
+  const ADD_WEEK = 1;
+  const ADD_DAY = 3;
 
   it("saves the week it was opened on as that day's", async () => {
     await openSetup();
@@ -138,25 +139,31 @@ describe("with setup open when the day changes", () => {
     expect(screen.getByText("Week 11 • Day 1")).toBeOnTheScreen();
   });
 
-  it("saves a week changed on the new day as the new day's", async () => {
-    await savePregnancyAnchor({
-      startDateIso: "2026-02-25",
-      gestationOffsetDays: 0,
-    });
-    await render(<PregnancyHome />, { wrapper: PaperProvider });
-    await screen.findByText("Week 10 • Day 6");
-    await fireEvent.press(screen.getByText("Edit Pregnancy Start"));
-    await fireEvent.press(screen.getByText("I know how far along I am"));
+  // Opened on 10 weeks and 5 days, and raised by one.
+  it.each([
+    ["days", ADD_DAY, "Week 10 • Day 7"],
+    ["weeks", ADD_WEEK, "Week 11 • Day 6"],
+  ])(
+    "saves %s changed on the new day as the new day's",
+    async (_, stepper, saved) => {
+      await savePregnancyAnchor({
+        startDateIso: "2026-02-25",
+        gestationOffsetDays: 0,
+      });
+      await render(<PregnancyHome />, { wrapper: PaperProvider });
+      await screen.findByText("Week 10 • Day 6");
+      await fireEvent.press(screen.getByText("Edit Pregnancy Start"));
+      await fireEvent.press(screen.getByText("I know how far along I am"));
 
-    await app.leaveUntil(NEXT_MORNING);
-    expect(await screen.findByText("Week 10 • Day 7")).toBeOnTheScreen();
-    // From 10 weeks and 5 days to 10 and 6, which is what Home says today is.
-    await addDay();
-    await fireEvent.press(screen.getByText("Save"));
+      await app.leaveUntil(NEXT_MORNING);
+      expect(await screen.findByText("Week 10 • Day 7")).toBeOnTheScreen();
+      await fireEvent.press(screen.getAllByTestId("icon-button")[stepper]);
+      await fireEvent.press(screen.getByText("Save"));
 
-    await waitFor(() =>
-      expect(screen.queryByText("Set up Pregnancy Progress")).toBeNull(),
-    );
-    expect(screen.getByText("Week 10 • Day 7")).toBeOnTheScreen();
-  });
+      await waitFor(() =>
+        expect(screen.queryByText("Set up Pregnancy Progress")).toBeNull(),
+      );
+      expect(screen.getByText(saved)).toBeOnTheScreen();
+    },
+  );
 });

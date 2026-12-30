@@ -219,6 +219,7 @@ describe("on a new day (#422)", () => {
 
     it("moves on after a day away, even if midnight had passed before", async () => {
       jest.setSystemTime(AFTER_MIDNIGHT);
+      await renderAgain();
       await app.leaveUntil(new Date(2026, 4, 6, 8, 0));
       expect(selectedDate()).toBe("2026-05-06");
     });
