@@ -7,10 +7,29 @@ import { HapticTab } from "@/components/HapticTab";
 import { IconSymbol } from "@/components/ui/IconSymbol";
 import TabBarBackground from "@/components/ui/TabBarBackground";
 import { useTheme } from "react-native-paper";
+import { refreshPredictions } from "@/services/cyclePredictions";
+import { NotificationService } from "@/services/notificationService";
+import { usePredictedCycle } from "@/stores/calendar-storage";
+import { startOfLocalDay } from "@/utils/dates";
 
 export default function PregnancyTabLayout() {
   const [appIsReady, setAppIsReady] = useState(false);
   const theme = useTheme();
+  const { setPredictedCycle } = usePredictedCycle();
+
+  // Clears the period reminders cycle mode scheduled. On every launch into
+  // this mode, not only on the switch: versions before 1.5.1 left them. Both
+  // go even if the refresh fails: Settings schedules from the store's forecast.
+  useEffect(() => {
+    refreshPredictions(startOfLocalDay())
+      .then(setPredictedCycle)
+      .catch(() => {
+        // Without the error, whose message can carry the query's values.
+        console.error("Could not refresh the forecast");
+        setPredictedCycle([]);
+        return NotificationService.clearAllPredictionNotifications();
+      });
+  }, [setPredictedCycle]);
 
   useEffect(() => {
     async function prepare() {

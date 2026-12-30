@@ -47,6 +47,16 @@ export function loadThemeColor(): Promise<string> {
   return loadStringSetting(SettingsKeys.theme, DEFAULT_THEME_COLOR);
 }
 
+/**
+ * The tracking mode, for the forecast. It rejects when the mode cannot be
+ * read: taking the default would schedule period reminders in pregnancy mode.
+ */
+export async function readTrackingMode(): Promise<string> {
+  return (
+    (await getSetting(SettingsKeys.trackingMode))?.value || TRACKING_MODES.CYCLE
+  );
+}
+
 /** The tracking mode on record, which is cycle tracking until chosen. */
 export function loadTrackingMode(): Promise<string> {
   return loadStringSetting(SettingsKeys.trackingMode, TRACKING_MODES.CYCLE);
