@@ -510,11 +510,12 @@ describe("dayLabel", () => {
 });
 
 describe("anchorLines", () => {
+  // `nothing` gives English dates whatever locale this machine is set to.
   it("gives the start date with its offset, then the due date", () => {
     expect(
       anchorLines(
         { startDateIso: "2026-03-01", gestationOffsetDays: 0 },
-        anything,
+        nothing,
       ),
     ).toEqual([
       "Start date: March 1, 2026 (0 days pregnant)",
@@ -525,7 +526,7 @@ describe("anchorLines", () => {
   it("counts one day as a day", () => {
     const [start] = anchorLines(
       { startDateIso: "2026-03-01", gestationOffsetDays: 1 },
-      anything,
+      nothing,
     );
 
     expect(start).toBe("Start date: March 1, 2026 (1 day pregnant)");

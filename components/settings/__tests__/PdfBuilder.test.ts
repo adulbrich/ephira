@@ -139,7 +139,23 @@ describe("the Pregnancy Anchor in the PDF", () => {
     gestationOffsetDays: 14,
   };
 
+  /** Formats dates as a phone set to `locale` does, whatever this machine is. */
+  const setPhoneLocale = (locale: string) => {
+    const format = Date.prototype.toLocaleString;
+    return jest
+      .spyOn(Date.prototype, "toLocaleString")
+      .mockImplementation(function (this: Date, locales, options) {
+        return format.call(this, locales ?? locale, options);
+      });
+  };
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it("prints both stored halves and the due date under the heading", async () => {
+    setPhoneLocale("en");
+
     const [, pregnancy] = await pagesOfText({ ...data, pregnancyAnchor });
 
     expect(pregnancy.split("\n").slice(0, 3)).toEqual([
@@ -151,24 +167,18 @@ describe("the Pregnancy Anchor in the PDF", () => {
   });
 
   it("prints its dates in English when the font cannot draw the phone's", async () => {
-    const format = Date.prototype.toLocaleString;
-    const phone = jest
-      .spyOn(Date.prototype, "toLocaleString")
-      .mockImplementation(function (this: Date, locales, options) {
-        return format.call(this, locales ?? "ru", options);
-      });
-    try {
-      const [, pregnancy] = await pagesOfText({ ...data, pregnancyAnchor });
+    const phone = setPhoneLocale("ru");
 
-      expect(phone).toHaveBeenCalledWith(undefined, expect.anything());
-      expect(pregnancy).toContain("Start date: June 1, 2026");
-      expect(pregnancy).toContain("Due date: February 22, 2027");
-    } finally {
-      phone.mockRestore();
-    }
+    const [, pregnancy] = await pagesOfText({ ...data, pregnancyAnchor });
+
+    expect(phone).toHaveBeenCalledWith(undefined, expect.anything());
+    expect(pregnancy).toContain("Start date: June 1, 2026");
+    expect(pregnancy).toContain("Due date: February 22, 2027");
   });
 
   it("is enough for the heading when no pregnancy day was logged", async () => {
+    setPhoneLocale("en");
+
     const pages = await pagesOfText({
       ...data,
       pregnancyDays: {},

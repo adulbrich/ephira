@@ -1,6 +1,7 @@
 import {
   getTestDatabase,
   resetTestDatabase,
+  withForeignKeysOff,
 } from "@/__tests__/helpers/testDatabase";
 import { getAllDataAsJson } from "@/db/database";
 import { getDay, insertDay } from "@/db/operations/days";
@@ -500,18 +501,15 @@ describe("detail that says nothing the export can use", () => {
     // Foreign keys are off on device, so a phone can hold such a row.
     await insertDay("2026-08-01", 1, checkedOn);
     const day_id = await idOf(getDay("2026-08-01"));
-    const db = getTestDatabase();
-    db.run("PRAGMA foreign_keys = OFF");
-    try {
+    withForeignKeysOff(() => {
+      const db = getTestDatabase();
       db.insert(moodEntries)
         .values({ day_id, mood_id: 99, intensity: 3 })
         .run();
       db.insert(symptomEntries)
         .values({ day_id, symptom_id: 99, notes: "gone" })
         .run();
-    } finally {
-      db.run("PRAGMA foreign_keys = ON");
-    }
+    });
 
     const day = (await exported()).dailyData["2026-08-01"];
 
