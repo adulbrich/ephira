@@ -45,6 +45,7 @@ export function useMarkedDates(calendarFilters?: string[]) {
   // a notification reschedule.
   useEffect(() => {
     if (!wantsPredictions) {
+      // biome-ignore lint/nursery/useReactCompiler: sets state in an effect (#245)
       setPredictions([]);
       return;
     }

@@ -42,6 +42,7 @@ export const useNotifications = () => {
   // the user may have changed it in the system settings.
   // biome-ignore lint/correctness/useExhaustiveDependencies: subscribes once; the callback only sets state.
   useEffect(() => {
+    // biome-ignore lint/nursery/useReactCompiler: calls a function declared below it (#245)
     checkPermissionStatus();
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "active") checkPermissionStatus();

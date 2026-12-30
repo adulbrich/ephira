@@ -1,0 +1,13 @@
+// `require` skips the checks `import` gets: TypeScript types it as `any`.
+// Metro loads assets through it, so those stay allowed.
+engine biome(1.0)
+language js(typescript, jsx)
+
+or {
+  `require($path)`,
+  `require<$type>($path)`,
+  `import $name = require($path)`
+} as $call where {
+  $path <: not r"['\"`][^'\"`$]*\.(?:aac|aiff|avif|bmp|caf|db|gif|heic|html|jpe?g|json|m4[av]|mov|mp[34]|mpe?g|otf|pdf|png|psd|svg|ttf|wav|web[mp]|xml|ya?ml|zip)['\"`]",
+  register_diagnostic(span=$call, message="Use import. Only assets, such as images and fonts, are loaded with require.")
+}

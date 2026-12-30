@@ -134,6 +134,7 @@ export default function CalendarFilterDialog({
   const [hasEnoughCycleData, setHasEnoughCycleData] = useState(false);
 
   useEffect(() => {
+    // biome-ignore lint/nursery/useReactCompiler: sets state in an effect (#245)
     setTempSelectedFilters(selectedFilters);
   }, [selectedFilters]);
 

@@ -45,6 +45,7 @@ export function useCyclePhase(
   }, []);
 
   useEffect(() => {
+    // biome-ignore lint/nursery/useReactCompiler: sets state in an effect (#245)
     setLoading(true);
     loadAccuracy().finally(() => setLoading(false));
   }, [loadAccuracy]);

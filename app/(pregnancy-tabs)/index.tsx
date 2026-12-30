@@ -78,7 +78,11 @@ export default function PregnancyHome() {
     } finally {
       setLoading(false);
     }
-  }, [hydrateFromAnchor, setSetupVisible]);
+  }, [
+    // biome-ignore lint/nursery/useReactCompiler: a false alarm on try/finally, every dependency is used
+    hydrateFromAnchor,
+    setSetupVisible,
+  ]);
 
   useEffect(() => {
     loadPregnancySettings();

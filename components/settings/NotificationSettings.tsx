@@ -50,6 +50,7 @@ export default function NotificationSettings() {
   // Load settings on mount
   // biome-ignore lint/correctness/useExhaustiveDependencies: on mount only.
   useEffect(() => {
+    // biome-ignore lint/nursery/useReactCompiler: calls a function declared below it (#245)
     loadSettings();
     checkPermissionStatus();
   }, []);
@@ -77,6 +78,7 @@ export default function NotificationSettings() {
   // Update scheduled notification count when settings or the forecast change
   // biome-ignore lint/correctness/useExhaustiveDependencies: reacts to those changing, not to the callback's identity
   useEffect(() => {
+    // biome-ignore lint/nursery/useReactCompiler: calls a function declared below it (#245)
     updateScheduledCount();
   }, [settings.enabled, predictionChoice, predictedCycle]);
 

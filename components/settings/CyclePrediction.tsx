@@ -100,6 +100,7 @@ export default function CyclePredictions() {
   // forecast when there is too little data.
   useEffect(() => {
     if (!predictionChoice) {
+      // biome-ignore lint/nursery/useReactCompiler: sets state in an effect (#245)
       setPredictedCycle([]);
       return;
     }

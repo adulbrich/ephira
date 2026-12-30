@@ -160,7 +160,7 @@ first column stops you locally; the last stops the merge.
 | A migration's journal entry, `.sql` file, import and snapshot agree | `pre-commit`, when `drizzle/` is staged | | `Checks` |
 | Every modal answers hardware Back, or is listed with the reason it does not | `pre-push`, with the tests | | `Checks`: `components/__tests__/modalBack.test.ts` |
 | Biome clean | `pre-commit`, staged files | `after-edit` | `Checks` |
-| ESLint, typecheck and tests green | `pre-push` (typecheck, tests) | | `Checks` |
+| Typecheck and tests green | `pre-push` | | `Checks` |
 
 `Checks` reports as **`Lint, typecheck and test`**. It and `pr-text` are
 required on `main`, the branch must be up to date with `main` before it merges,

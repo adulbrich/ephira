@@ -57,6 +57,7 @@ export default function FlowChart() {
       newAngle = targetAngle + 360; // Make marker wrap around the circle
     }
 
+    // biome-ignore lint/nursery/useReactCompiler: a Reanimated shared value is made to be written
     position.value = withTiming(newAngle, {
       duration: 2000,
       easing: Easing.inOut(Easing.cubic),
@@ -90,7 +91,9 @@ export default function FlowChart() {
 
   const positionRef = useRef(position);
   const triggerAnimationRef = useRef(triggerAnimation);
+  // biome-ignore lint/nursery/useReactCompiler: writes a ref during render (#245)
   positionRef.current = position;
+  // biome-ignore lint/nursery/useReactCompiler: writes a ref during render (#245)
   triggerAnimationRef.current = triggerAnimation;
 
   useFocusEffect(

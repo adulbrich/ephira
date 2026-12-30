@@ -26,6 +26,7 @@ export function usePregnancyMarkedDates(filters: string[]) {
     const appts = (appointmentsData ?? []) as schema.PregnancyAppointment[];
 
     const newMarkedDates = buildPregnancyMarkedDates(filters, days, appts);
+    // biome-ignore lint/nursery/useReactCompiler: sets state in an effect (#245)
     setMarkedDates(newMarkedDates);
   }, [pregnancyDaysData, appointmentsData, filters]);
 

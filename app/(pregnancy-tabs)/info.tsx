@@ -197,6 +197,7 @@ export default function PregnancyInfo() {
   }, []);
 
   useEffect(() => {
+    // biome-ignore lint/nursery/useReactCompiler: sets state in an effect (#245)
     loadAnchor();
   }, [loadAnchor]);
 
