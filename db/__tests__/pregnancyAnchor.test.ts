@@ -101,7 +101,7 @@ describe("a pregnancy past full term", () => {
   });
 
   it("opens on weeks and days setup accepts for one stored long ago", async () => {
-    // 1.5.0 could store at most 294 days. A month later that is past what the
+    // 1.5.0 read back at most 294 days. A month later that is past what the
     // control offers.
     await savePregnancyAnchor({
       startDateIso: "2026-07-15",
@@ -113,8 +113,10 @@ describe("a pregnancy past full term", () => {
       REFERENCE,
     );
 
-    expect(shown.weeks).toBe(MAX_PREGNANCY_WEEK_INPUT);
-    expect(shown.days).toBeLessThanOrEqual(MAX_DAY_IN_WEEK_INPUT);
+    expect(shown).toMatchObject({
+      weeks: MAX_PREGNANCY_WEEK_INPUT,
+      days: MAX_DAY_IN_WEEK_INPUT,
+    });
   });
 
   it("can be saved again from what setup opens on", async () => {

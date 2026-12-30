@@ -241,7 +241,7 @@ describe("anchorFromSetupAnswer", () => {
       today,
     );
 
-    expect(age.pregnancyDay).toBeLessThanOrEqual(42 * DAYS_IN_WEEK);
+    expect(age.pregnancyDay).toBe(MAX_GESTATION_OFFSET_DAYS);
   });
 
   it("clamps a due date further out than a whole pregnancy", () => {
@@ -334,9 +334,36 @@ describe("setupDefaultsFromAnchor", () => {
     }
   });
 
-  it("opens on a week it accepts once a pregnancy is past the largest", () => {
+  it("keeps the due date it opened on, up to the most setup accepts", () => {
+    // Past the due date the picker cannot offer the date, but the dialog opens
+    // on it, and Save takes it as an answer.
+    for (let day = 0; day <= MAX_GESTATION_OFFSET_DAYS; day++) {
+      const anchor = { startDateIso: "2026-08-15", gestationOffsetDays: day };
+      const { dueDate } = setupDefaultsFromAnchor(anchor, REFERENCE);
+
+      expect(
+        anchorFromSetupAnswer({ method: "dueDate", dueDate }, REFERENCE),
+      ).toEqual(anchor);
+    }
+  });
+
+  it("opens on the most it accepts once a pregnancy is past that", () => {
+    const defaults = setupDefaultsFromAnchor(
+      { startDateIso: "2026-08-14", gestationOffsetDays: 300 },
+      REFERENCE,
+    );
+
+    // 43 weeks and 0 days. Clamping the weeks alone gave 42 weeks and 0 days,
+    // a week off where 42 weeks and 6 days is one day off.
+    expect(defaults).toMatchObject({
+      weeks: MAX_PREGNANCY_WEEK_INPUT,
+      days: MAX_DAY_IN_WEEK_INPUT,
+    });
+  });
+
+  it("opens on weeks it accepts once a pregnancy is past the most", () => {
     // The dialog used to display 42 for this pregnancy and then refuse to save
-    // it, because hydration wrote the uncapped week, the stepper clamped it
+    // it, because hydration wrote the uncapped weeks, the stepper clamped them
     // and saving validated the raw value.
     const anchor = anchorFromSetupAnswer(
       { method: "weeksPregnant", weeks: 43, days: 0 },

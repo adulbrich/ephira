@@ -9,7 +9,6 @@ import {
   DEFAULT_WEEKS_WHEN_UNCONFIGURED,
   FULL_TERM_DAYS,
   MAX_GESTATION_OFFSET_DAYS,
-  MAX_PREGNANCY_WEEK_INPUT,
   MIN_GESTATION_OFFSET_DAYS,
   clampPregnancyValue,
   getTrimesterLabel,
@@ -134,7 +133,7 @@ export function anchorFromSetupAnswer(
       pregnancyDayToday = clampPregnancyValue(
         FULL_TERM_DAYS - differenceInDays(today, answer.dueDate),
         0,
-        MAX_PREGNANCY_WEEK_INPUT * DAYS_IN_WEEK,
+        MAX_GESTATION_OFFSET_DAYS,
       );
       break;
 
@@ -234,15 +233,16 @@ export function setupDefaultsFromAnchor(
     referenceDay,
   );
 
+  // Clamped here, so what the steppers show is what saving accepts. Hydration
+  // wrote the uncapped weeks, the stepper clamped them for display, and saving
+  // validated the raw value: at 43 the dialog showed 42 and then refused it.
+  const daysAccepted = Math.min(age.pregnancyDay, MAX_GESTATION_OFFSET_DAYS);
+
   return {
     dueDate: age.dueDate,
     lastPeriod: age.pregnancyDayZero,
     conceptionDate: addDays(age.pregnancyDayZero, CONCEPTION_DAYS_AFTER_LMP),
-    // Clamped here, so what the stepper shows is what saving accepts.
-    // Hydration wrote the uncapped weeks, the stepper clamped them for display,
-    // and saving validated the raw value: at 43 the dialog showed 42 and then
-    // refused it as outside 0-42.
-    weeks: clampPregnancyValue(age.completedWeeks, 0, MAX_PREGNANCY_WEEK_INPUT),
-    days: age.dayInWeek,
+    weeks: Math.floor(daysAccepted / DAYS_IN_WEEK),
+    days: daysAccepted % DAYS_IN_WEEK,
   };
 }

@@ -8,7 +8,7 @@ export const PREGNANCY_WEEKS = 40;
 export const DAYS_IN_WEEK = 7;
 export const FULL_TERM_DAYS = PREGNANCY_WEEKS * DAYS_IN_WEEK;
 
-/** The most setup accepts, in completed weeks and days: 42 weeks, 6 days. */
+/** The most weeks and days setup accepts: 42 completed weeks and 6 days. */
 export const MAX_PREGNANCY_WEEK_INPUT = 42;
 export const MAX_DAY_IN_WEEK_INPUT = 6;
 
@@ -18,8 +18,8 @@ export const MAX_DAY_IN_WEEK_INPUT = 6;
  * Derived from the most weeks and days setup accepts rather than written out,
  * because the two once disagreed. Every reader then rejected the offset of a
  * pregnancy entered at 42 weeks as out of range and replaced it with the
- * default, so reopening the app showed week 3. The input bound and the storage
- * bound describe the same thing and now cannot drift apart.
+ * default, so reopening the app showed week 3. A due date answer is held to
+ * this range too. A conception date answer is not yet (#435).
  */
 export const MAX_GESTATION_OFFSET_DAYS =
   MAX_PREGNANCY_WEEK_INPUT * DAYS_IN_WEEK + MAX_DAY_IN_WEEK_INPUT;
