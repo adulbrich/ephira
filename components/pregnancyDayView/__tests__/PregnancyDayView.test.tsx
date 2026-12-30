@@ -171,9 +171,32 @@ describe("an edit made while an earlier save is still running", () => {
     await view.unmount();
     await render(<PregnancyDayView />, { wrapper: PaperProvider });
     await settle();
+    expect(usePregnancySelectedDate.getState().kicks).toBe(2);
+
+    await setKicks(3);
+    await outlastDebounce();
     await release();
     await settle();
 
+    expect(usePregnancySelectedDate.getState().kicks).toBe(3);
+    expect((await getPregnancyDay("2026-05-04"))?.kicks).toBe(3);
+  });
+
+  it("is there when its day is picked again before that save finishes", async () => {
+    await pregnancyDays.upsertPregnancyDay("2026-05-05", 50, [], [], "");
+    const { release } = await openWithSaveRunning();
+
+    await setKicks(2);
+    for (const date of ["2026-05-05", "2026-05-04"]) {
+      await act(async () => usePregnancySelectedDate.getState().setDate(date));
+      await settle();
+    }
     expect(usePregnancySelectedDate.getState().kicks).toBe(2);
+    await outlastDebounce();
+    await release();
+    await settle();
+
+    expect((await getPregnancyDay("2026-05-04"))?.kicks).toBe(2);
+    expect((await getPregnancyDay("2026-05-05"))?.kicks).toBe(50);
   });
 });

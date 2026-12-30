@@ -59,6 +59,16 @@ async function openSaver(date = DATE) {
   return saver;
 }
 
+/** A saver on DATE whose write of one kick runs until released. */
+async function saverWithSaveRunning() {
+  const saver = await openSaver();
+  const release = holdNextSave();
+  const running = saver.schedule(aDay({ kicks: 1 }));
+  await outlastDebounce();
+  expect(writtenKicks()).toEqual([1]);
+  return { saver, release, running };
+}
+
 beforeEach(() => {
   resetTestDatabase();
   jest.useFakeTimers();
@@ -201,16 +211,6 @@ describe("saving a day", () => {
 });
 
 describe("an edit made while a save is running", () => {
-  /** A saver on DATE whose write of one kick runs until released. */
-  async function saverWithSaveRunning() {
-    const saver = await openSaver();
-    const release = holdNextSave();
-    const running = saver.schedule(aDay({ kicks: 1 }));
-    await outlastDebounce();
-    expect(writtenKicks()).toEqual([1]);
-    return { saver, release, running };
-  }
-
   it("is written after it, never beside it", async () => {
     const { saver, release, running } = await saverWithSaveRunning();
 
@@ -241,6 +241,17 @@ describe("an edit made while a save is running", () => {
 
     const undone = saver.schedule(aDay());
     await outlastDebounce();
+    release();
+
+    expect((await undone).status).toBe("saved");
+    expect(await storedKicks()).toBe(0);
+  });
+
+  it("is written when it puts that back and the day closes", async () => {
+    const { saver, release } = await saverWithSaveRunning();
+
+    const undone = saver.schedule(aDay());
+    saver.close();
     release();
 
     expect((await undone).status).toBe("saved");
@@ -330,27 +341,59 @@ describe("an edit made while a save is running", () => {
     expect((await late).status).toBe("not-open");
   });
 
-  it("is in the day when the same one opens again", async () => {
+  it("is what the same day opens on, before that save ends", async () => {
     const { saver, release } = await saverWithSaveRunning();
 
     saver.schedule(aDay({ kicks: 2 }));
-    const reopening = saver.open(DATE);
-    await jest.advanceTimersByTimeAsync(0);
-    release();
+    expect(await saver.open(DATE)).toEqual(aDay({ kicks: 2 }));
 
-    expect(await reopening).toEqual(aDay({ kicks: 2 }));
+    const next = saver.schedule(aDay({ kicks: 3 }));
+    await outlastDebounce();
+    release();
+    expect((await next).status).toBe("saved");
+    expect(await storedKicks()).toBe(3);
   });
 
-  it("is in a day opened again while queued behind another day's save", async () => {
+  it("is compared with that save when it ends while the day loads", async () => {
+    const { saver, release } = await saverWithSaveRunning();
+
+    const opening = saver.open(DATE);
+    release();
+    expect(await opening).toEqual(aDay({ kicks: 1 }));
+
+    const undone = saver.schedule(aDay());
+    await outlastDebounce();
+    expect((await undone).status).toBe("saved");
+    expect(await storedKicks()).toBe(0);
+  });
+
+  it("is not taken for a day reopened during that save until it loads", async () => {
+    // The view still holds the contents of the day it is leaving.
+    const { saver, release } = await saverWithSaveRunning();
+    await saver.open(OTHER_DATE);
+
+    const opening = saver.open(DATE);
+    const early = saver.schedule(aDay({ kicks: 7 }));
+    release();
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect((await early).status).toBe("not-open");
+    expect(await opening).toEqual(aDay({ kicks: 1 }));
+    expect(await storedKicks()).toBe(1);
+  });
+
+  it("is what its day opens on while queued behind another day's", async () => {
     const { saver, release } = await saverWithSaveRunning();
 
     await saver.open(OTHER_DATE);
-    saver.schedule(aDay({ date: OTHER_DATE, kicks: 6 }));
-    const reopening = saver.open(OTHER_DATE);
-    await jest.advanceTimersByTimeAsync(0);
-    release();
+    const queued = saver.schedule(aDay({ date: OTHER_DATE, kicks: 6 }));
 
-    expect(await reopening).toEqual(aDay({ date: OTHER_DATE, kicks: 6 }));
+    expect(await saver.open(OTHER_DATE)).toEqual(
+      aDay({ date: OTHER_DATE, kicks: 6 }),
+    );
+    release();
+    expect((await queued).status).toBe("saved");
+    expect(await storedKicks(OTHER_DATE)).toBe(6);
   });
 
   it("is still written when that save fails", async () => {
@@ -398,30 +441,81 @@ describe("two savers", () => {
     expect(await storedKicks()).toBe(1);
   });
 
-  it("write one at a time, and one reads what the other owed", async () => {
-    // The app lock closes the view and unlocking opens another.
+  it("leave each other alone on different days", async () => {
     const one = await openSaver();
-    const release = holdNextSave();
+    const other = await openSaver(OTHER_DATE);
     one.schedule(aDay({ kicks: 1 }));
     await outlastDebounce();
-    one.schedule(aDay({ kicks: 2 }));
-    one.close();
 
-    const opening = createPregnancyDaySaver().open(DATE);
-    await jest.advanceTimersByTimeAsync(0);
-    expect(writtenKicks()).toEqual([1]);
-    release();
+    const edited = other.schedule(aDay({ date: OTHER_DATE, kicks: 2 }));
+    await outlastDebounce();
 
-    expect(await opening).toEqual(aDay({ kicks: 2 }));
+    expect((await edited).status).toBe("saved");
+    expect(await storedKicks()).toBe(1);
+    expect(await storedKicks(OTHER_DATE)).toBe(2);
   });
 
-  it("write an edit still resting before the other reads its day", async () => {
+  it("write one at a time, and one opens on what the other owes", async () => {
+    // The app lock closes the view and unlocking opens another.
+    const { saver: one, release } = await saverWithSaveRunning();
+    const edited = one.schedule(aDay({ kicks: 2 }));
+    one.close();
+
+    const other = createPregnancyDaySaver();
+    expect(await other.open(DATE)).toEqual(aDay({ kicks: 2 }));
+    expect(writtenKicks()).toEqual([1]);
+
+    release();
+    expect((await edited).status).toBe("saved");
+    expect(await storedKicks()).toBe(2);
+  });
+
+  it("open on an edit of the other's that still rests", async () => {
     const one = await openSaver();
     const edited = one.schedule(aDay({ kicks: 1 }));
 
     expect(await createPregnancyDaySaver().open(DATE)).toEqual(
       aDay({ kicks: 1 }),
     );
+    await outlastDebounce();
     expect((await edited).status).toBe("saved");
+  });
+
+  it("write the newest edit last, whichever of them made it", async () => {
+    const { saver: one, release } = await saverWithSaveRunning();
+    const other = createPregnancyDaySaver();
+    await other.open(DATE);
+
+    one.schedule(aDay({ kicks: 2 }));
+    other.schedule(aDay({ kicks: 2 }));
+    other.close();
+    const newest = one.schedule(aDay({ kicks: 3 }));
+    await outlastDebounce();
+    expect(await createPregnancyDaySaver().open(DATE)).toEqual(
+      aDay({ kicks: 3 }),
+    );
+    release();
+
+    expect((await newest).status).toBe("saved");
+    expect(await storedKicks()).toBe(3);
+  });
+
+  it("compare an edit with what either of them wrote last", async () => {
+    // Both views show one store, so each is handed every edit.
+    const one = await openSaver();
+    const other = await openSaver();
+    save.mockRejectedValueOnce(new Error("disk full"));
+    const failed = one.schedule(aDay({ kicks: 1 }));
+    const saved = other.schedule(aDay({ kicks: 1 }));
+    await outlastDebounce();
+    expect((await failed).status).toBe("failed");
+    expect((await saved).status).toBe("saved");
+    other.close();
+
+    const undone = one.schedule(aDay());
+    await outlastDebounce();
+
+    expect((await undone).status).toBe("saved");
+    expect(await storedKicks()).toBe(0);
   });
 });
