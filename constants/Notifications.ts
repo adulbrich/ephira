@@ -172,8 +172,8 @@ export interface NotificationTapResponse {
  * - The response listener in `app/_layout.tsx` hears taps while JS runs.
  * - `app/index.tsx` reads the last response when it mounts. A tap that
  *   launches the app reaches expo-notifications natively before any listener
- *   is registered, so only this read sees it. Index lands on the route itself
- *   because, by a static read, a push made after the Stack mounts would be
+ *   is registered, so only this read sees it. In cycle mode index lands on the
+ *   route itself because, by a static read, a push made after the Stack mounts would be
  *   undone by index's own replace once its awaits finish.
  *
  * With a lock on, index also remounts on a later return from the background

@@ -17,16 +17,14 @@ export default function Index() {
         router.replace("/(onboarding)/welcome");
         return;
       }
-      if (notificationRoute) {
-        router.replace(notificationRoute);
-        return;
-      }
       const modeSetting = await getSetting(SettingsKeys.trackingMode);
       const mode = modeSetting?.value ?? TRACKING_MODES.CYCLE;
       if (mode === TRACKING_MODES.PREGNANCY) {
+        // Whatever was tapped: every route is to a period, and opening this
+        // mode's tabs is what clears the reminders still scheduled.
         router.replace("/(pregnancy-tabs)");
       } else {
-        router.replace("/(tabs)");
+        router.replace(notificationRoute ?? "/(tabs)");
       }
     })();
   }, []);

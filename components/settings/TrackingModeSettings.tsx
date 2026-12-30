@@ -8,7 +8,10 @@ import {
   TRACKING_MODES,
   type TrackingModeType,
 } from "@/constants/Settings";
-import { useTrackingMode } from "@/stores/calendar-storage";
+import {
+  useDatabaseChangeNotifier,
+  useTrackingMode,
+} from "@/stores/calendar-storage";
 
 /**
  * Stores `mode` and opens its tabs. The stored mode is what `app/index.tsx`
@@ -17,6 +20,9 @@ import { useTrackingMode } from "@/stores/calendar-storage";
 export async function switchTrackingMode(mode: TrackingModeType) {
   await updateSetting(SettingsKeys.trackingMode, mode);
   useTrackingMode.getState().setTrackingMode(mode);
+  // The mode decides whether there is a forecast. Usually the tabs opened here
+  // mount and make it, but the walkthrough replay can have opened them already.
+  useDatabaseChangeNotifier.getState().setDatabaseChange(Date.now().toString());
   router.replace(
     mode === TRACKING_MODES.PREGNANCY ? "/(pregnancy-tabs)" : "/(tabs)",
   );

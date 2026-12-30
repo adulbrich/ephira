@@ -247,6 +247,18 @@ export default function NotificationSettings() {
                 </Text>
               )}
 
+            {settings.enabled && trackingMode === TRACKING_MODES.PREGNANCY && (
+              <Text
+                style={{
+                  fontSize: 12,
+                  fontStyle: "italic",
+                  color: theme.colors.onSurfaceVariant,
+                }}
+              >
+                No period reminders are scheduled in pregnancy mode.
+              </Text>
+            )}
+
             {settings.enabled && permissionStatus === "granted" && (
               <>
                 <Divider style={{ marginVertical: 10 }} />
