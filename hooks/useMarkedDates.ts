@@ -55,8 +55,9 @@ export function useMarkedDates(calendarFilters?: string[]) {
         setPredictions(next);
         setPredictedCycle(next);
       })
-      .catch((error) => {
-        console.error("Error refreshing predictions:", error);
+      .catch(() => {
+        // Without the error, whose message can carry the query's values.
+        console.error("Could not refresh the forecast");
       });
 
     return () => {

@@ -2,6 +2,7 @@ import {
   DEFAULT_NOTIFICATION_SETTINGS,
   type NotificationSettings,
 } from "@/constants/Notifications";
+import * as settings from "@/db/operations/settings";
 import { NotificationService } from "@/services/notificationService";
 import { resetTestDatabase } from "@/__tests__/helpers/testDatabase";
 
@@ -52,6 +53,8 @@ beforeEach(async () => {
   await NotificationService.saveNotificationSettings(SETTINGS);
 });
 
+afterEach(() => jest.restoreAllMocks());
+
 describe("prediction reminders", () => {
   it("schedules each reminder once when two refreshes overlap", async () => {
     await Promise.all([
@@ -87,5 +90,17 @@ describe("prediction reminders", () => {
     await NotificationService.scheduleAllPredictionNotifications(FORECAST);
 
     expect(mockScheduled).toEqual([]);
+  });
+
+  it("keeps the reminders when the setting cannot be read", async () => {
+    await NotificationService.scheduleAllPredictionNotifications(FORECAST);
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    jest
+      .spyOn(settings, "getSetting")
+      .mockRejectedValueOnce(new Error("disk I/O error"));
+
+    await NotificationService.scheduleAllPredictionNotifications(FORECAST);
+
+    expect(mockScheduled).toHaveLength(2);
   });
 });

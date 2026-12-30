@@ -26,19 +26,22 @@ class NotificationServiceClass {
    */
   async getNotificationSettings(): Promise<NotificationSettings> {
     try {
-      const settingsRecord = await getSetting(
-        SettingsKeys.notificationSettings,
-      );
-
-      if (!settingsRecord?.value) {
-        return DEFAULT_NOTIFICATION_SETTINGS;
-      }
-
-      return JSON.parse(settingsRecord.value) as NotificationSettings;
+      return await this.readSettings();
     } catch (error) {
       console.error("Error getting notification settings:", error);
       return DEFAULT_NOTIFICATION_SETTINGS;
     }
+  }
+
+  /** Rejects on a failed read, which must not pass for reminders being off. */
+  private async readSettings(): Promise<NotificationSettings> {
+    const settingsRecord = await getSetting(SettingsKeys.notificationSettings);
+
+    if (!settingsRecord?.value) {
+      return DEFAULT_NOTIFICATION_SETTINGS;
+    }
+
+    return JSON.parse(settingsRecord.value) as NotificationSettings;
   }
 
   /**
@@ -110,7 +113,7 @@ class NotificationServiceClass {
   private async replaceReminders(predictions: PredictedDate[]): Promise<void> {
     try {
       // Get settings
-      const settings = await this.getNotificationSettings();
+      const settings = await this.readSettings();
 
       if (!settings.enabled) {
         console.log("[NotificationService] Notifications disabled in settings");
