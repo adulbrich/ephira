@@ -22,14 +22,14 @@ The rest of this file is about the website.
 - [tailwindcss](https://tailwindcss.com/)
 - [tailwind typography](https://github.com/tailwindlabs/tailwindcss-typography)
 
-`npm audit` still reports advisories that no upgrade clears: `path-to-regexp`
-(through `@astrojs/vercel` → `@vercel/routing-utils`, which pins it to exactly
-`6.1.0`), `tar` (through `@vercel/nft` → `@mapbox/node-pre-gyp`), `domutils` and
+The site is `output: "static"` with no adapter: Vercel serves `dist/` as plain
+files. `@astrojs/vercel` would add nothing but packages with open advisories.
+
+`npm audit` still reports advisories that no upgrade clears: `domutils` and
 `css-what` (through `astro` → `svgo`) and `postcss-selector-parser` (through
 `@tailwindcss/typography`). `npm audit fix --force` "fixes" them by downgrading
-`astro`, `@astrojs/vercel` and `@tailwindcss/typography`. The site is
-`output: "static"` and fully prerendered, so no Astro request handler runs in
-production, and all of them run only while the site builds.
+`astro` and `@tailwindcss/typography`. All of them run only while the site
+builds.
 
 ## Project Structure
 
