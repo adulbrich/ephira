@@ -45,7 +45,8 @@ export default function FlowCalendar() {
   const theme = useTheme();
   const styles = makeStyles({ theme });
 
-  const { today, calendarKey, jumpToToday } = useSelectToday(date, setDate);
+  const { today, calendarKey, selectDate, jumpToToday } =
+    useSelectToday(setDate);
 
   const dismissKeyboard = () => {
     Keyboard.dismiss();
@@ -93,7 +94,7 @@ export default function FlowCalendar() {
                     }}
                     enableSwipeMonths={true}
                     onDayPress={(day: { dateString: string }) =>
-                      setDate(day.dateString)
+                      selectDate(day.dateString)
                     }
                     theme={{
                       calendarBackground: theme.colors.background,

@@ -7,6 +7,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react-native";
 import { Profiler } from "react";
 import { PaperProvider } from "react-native-paper";
@@ -157,7 +158,11 @@ describe("with setup open when the day changes", () => {
 
       await app.leaveUntil(NEXT_MORNING);
       expect(await screen.findByText("Week 10 • Day 7")).toBeOnTheScreen();
-      await fireEvent.press(screen.getAllByTestId("icon-button")[stepper]);
+      await fireEvent.press(
+        within(screen.getByTestId("modal")).getAllByTestId("icon-button")[
+          stepper
+        ],
+      );
       await fireEvent.press(screen.getByText("Save"));
 
       await waitFor(() =>
@@ -166,4 +171,18 @@ describe("with setup open when the day changes", () => {
       expect(screen.getByText(saved)).toBeOnTheScreen();
     },
   );
+
+  it("saves the default week as the day's it was accepted on", async () => {
+    // Nothing stored, so setup opens by itself. The week it suggests shows only
+    // once this method is chosen, here on the new day.
+    resetTestDatabase();
+    await render(<PregnancyHome />, { wrapper: PaperProvider });
+    await screen.findByText("Set up Pregnancy Progress");
+
+    await app.leaveUntil(NEXT_MORNING);
+    await fireEvent.press(screen.getByText("I know how far along I am"));
+    await fireEvent.press(screen.getByText("Save"));
+
+    expect(await screen.findByText("Week 2 • Day 1")).toBeOnTheScreen();
+  });
 });

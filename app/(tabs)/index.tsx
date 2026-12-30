@@ -42,7 +42,7 @@ export default function HomeScreen() {
     today,
   );
 
-  // Load cycle data on mount and when database changes. Safe to re-run:
+  // Load cycle data on mount, when the database changes and on a new day. Safe to re-run:
   // refreshPredictions reconciles rather than inserting.
   useEffect(() => {
     refreshPredictions(today)

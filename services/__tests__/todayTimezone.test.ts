@@ -44,17 +44,18 @@ it("goes on a day flying east", () => {
 });
 
 it.each([
-  ["Europe/Berlin", "America/New_York", 12],
-  ["America/New_York", "Europe/Berlin", 18],
+  ["Europe/Berlin", 18, "America/New_York", 12],
+  ["America/New_York", 12, "Europe/Berlin", 18],
 ])(
-  "moves midnight when the zone goes from %s to %s and the date stays",
-  (from, to, hour) => {
+  "moves midnight when the zone goes from %s (%i:00) to %s and the date stays",
+  (from, hourBefore, to, hourAfter) => {
     setTimeZone(from);
     at("2026-05-04T16:00:00Z");
+    expect(new Date().getHours()).toBe(hourBefore);
     expect(today()).toBe("2026-05-04");
 
     setTimeZone(to);
-    expect(new Date().getHours()).toBe(hour);
+    expect(new Date().getHours()).toBe(hourAfter);
     expect(today()).toBe("2026-05-04");
     expect(getToday()).toEqual(startOfLocalDay());
   },
@@ -63,6 +64,7 @@ it.each([
 it("takes a return in a zone where the date is another for a new day", async () => {
   setTimeZone("Europe/Berlin");
   at("2026-05-05T01:00:00Z");
+  expect(new Date().getHours()).toBe(3);
   const app = recordAppState();
   const listener = jest.fn();
   const stop = onReturnOnNewDay(listener);

@@ -37,7 +37,7 @@ export default function PregnancyCalendar() {
   const theme = useTheme();
   const styles = makeStyles({ theme });
 
-  const { calendarKey, jumpToToday } = useSelectToday(date, setDate);
+  const { calendarKey, selectDate, jumpToToday } = useSelectToday(setDate);
 
   const { themeColor } = useThemeColor();
   const themeKey = `${theme.dark ? "dark" : "light"}-${themeColor}`;
@@ -97,7 +97,7 @@ export default function PregnancyCalendar() {
                     }}
                     enableSwipeMonths={true}
                     onDayPress={(day: { dateString: string }) =>
-                      setDate(day.dateString)
+                      selectDate(day.dateString)
                     }
                     theme={{
                       calendarBackground: theme.colors.background,

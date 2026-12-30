@@ -230,6 +230,21 @@ describe("on a new day (#422)", () => {
       expect(selectedDate()).toBe("2026-05-03");
     });
 
+    it("moves on from a day picked ahead and picked again once it was today", async () => {
+      await press("2026-05-05");
+      await app.leaveUntil(NEXT_MORNING);
+      await press("2026-05-05");
+      await app.leaveUntil(new Date(2026, 4, 6, 8, 0));
+      expect(selectedDate()).toBe("2026-05-06");
+    });
+
+    it("stays on a day picked again after midnight, as yesterday", async () => {
+      jest.setSystemTime(AFTER_MIDNIGHT);
+      await press("2026-05-04");
+      await app.leaveUntil(new Date(2026, 4, 6, 8, 0));
+      expect(selectedDate()).toBe("2026-05-04");
+    });
+
     it("is the new day when the tab is opened again", async () => {
       jest.setSystemTime(AFTER_MIDNIGHT);
       mockFocus.count++;

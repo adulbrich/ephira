@@ -17,7 +17,7 @@ import type {
   SetupMethod,
 } from "@/components/pregnancy/pregnancySetupTypes";
 import { getToday } from "@/services/today";
-import { addDays } from "@/utils/dates";
+import { addDays, formatAsISODate, parseISODate } from "@/utils/dates";
 import { savePregnancyAnchor } from "@/db/pregnancyAnchor";
 import {
   anchorFromSetupAnswer,
@@ -48,8 +48,10 @@ export function usePregnancySetup({
   const [daysInput, setDaysInput] = useState("0");
   // Weeks and days say how far along someone is on the day they are given. A
   // dialog left open overnight still holds yesterday's, and saving those as of
-  // today would move the due date by a day.
-  const [weeksGivenOn, setWeeksGivenOn] = useState(today);
+  // today would move the due date by a day. Null while they are the defaults:
+  // nobody has given those until they are saved. A date and not an instant,
+  // because a midnight reads as the day before once the zone moves west.
+  const [weeksGivenOn, setWeeksGivenOn] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [setupError, setSetupError] = useState<string | null>(null);
 
@@ -70,19 +72,19 @@ export function usePregnancySetup({
       setConceptionDateInput(defaults.conceptionDate);
       setWeeksInput(String(defaults.weeks));
       setDaysInput(String(defaults.days));
-      setWeeksGivenOn(getToday());
+      setWeeksGivenOn(anchor.startDateIso ? formatAsISODate(getToday()) : null);
     },
     [],
   );
 
   const changeWeeks = useCallback((weeks: string) => {
     setWeeksInput(weeks);
-    setWeeksGivenOn(getToday());
+    setWeeksGivenOn(formatAsISODate(getToday()));
   }, []);
 
   const changeDays = useCallback((days: string) => {
     setDaysInput(days);
-    setWeeksGivenOn(getToday());
+    setWeeksGivenOn(formatAsISODate(getToday()));
   }, []);
 
   const dueDateMin = useMemo(() => addDays(today, 1), [today]);
@@ -225,7 +227,9 @@ export function usePregnancySetup({
 
       const anchor = anchorFromSetupAnswer(
         answer,
-        answer.method === "weeksPregnant" ? weeksGivenOn : today,
+        answer.method === "weeksPregnant" && weeksGivenOn
+          ? parseISODate(weeksGivenOn)
+          : today,
       );
 
       await savePregnancyAnchor(anchor);
