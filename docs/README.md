@@ -22,12 +22,14 @@ The rest of this file is about the website.
 - [tailwindcss](https://tailwindcss.com/)
 - [tailwind typography](https://github.com/tailwindlabs/tailwindcss-typography)
 
-`npm audit` reports 3 high advisories, all one `path-to-regexp` issue counted
-through `@astrojs/vercel` → `@vercel/routing-utils`, which pins it to exactly
-`6.1.0` with no caret, including in its newest release. No upgrade clears it,
-and `npm audit fix --force` "fixes" it by downgrading `@astrojs/vercel` two
-majors. The site is `output: "static"` and fully prerendered, so no Astro
-request handler runs in production and the advisory is build-time only.
+`npm audit` still reports advisories that no upgrade clears: `path-to-regexp`
+(through `@astrojs/vercel` → `@vercel/routing-utils`, which pins it to exactly
+`6.1.0`), `tar` (through `@vercel/nft` → `@mapbox/node-pre-gyp`), `domutils` and
+`css-what` (through `astro` → `svgo`) and `postcss-selector-parser` (through
+`@tailwindcss/typography`). `npm audit fix --force` "fixes" them by downgrading
+`astro`, `@astrojs/vercel` and `@tailwindcss/typography`. The site is
+`output: "static"` and fully prerendered, so no Astro request handler runs in
+production, and all of them run only while the site builds.
 
 ## Project Structure
 
@@ -60,7 +62,7 @@ Inside of your Astro project, you'll see the following folders and files:
 └── package.json
 ```
 
-Requires Node 22.12 or newer, which `engines` in `package.json` states so that
+Requires Node 22.23.4 or newer, which `engines` in `package.json` states so that
 Vercel picks a runtime that can build it.
 
 To learn more about the folder structure of an Astro project, refer to [our guide on project structure](https://docs.astro.build/en/basics/project-structure/).
