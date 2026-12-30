@@ -20,7 +20,8 @@ import { SafeAreaView, SafeAreaProvider } from "react-native-safe-area-context";
 import { useMigrations } from "drizzle-orm/expo-sqlite/migrator";
 import migrations from "@/drizzle/migrations";
 import { useDrizzleStudio } from "expo-drizzle-studio-plugin";
-import { AUTH_TYPES, SettingsKeys } from "@/constants/Settings";
+import { AUTH_TYPES, SettingsKeys, TRACKING_MODES } from "@/constants/Settings";
+import { useRestoredPredictionsNotice } from "@/hooks/useRestoredPredictionsNotice";
 import {
   discardUnreadableDatabase,
   getDatabase,
@@ -73,7 +74,8 @@ function AppShell() {
   const systemTheme = useColorScheme();
   const isDarkMode = systemTheme === "dark";
   const { themeColor, setThemeColor } = useThemeColor();
-  const { setTrackingMode } = useTrackingMode();
+  const { trackingMode, setTrackingMode } = useTrackingMode();
+  const [preferencesLoaded, setPreferencesLoaded] = useState(false);
   const { setPredictionChoice } = usePredictionChoice();
   const { setSelectedFilters } = useCalendarFilters();
 
@@ -93,23 +95,21 @@ function AppShell() {
     loadThemeColor().then(setThemeColor);
   }, [setThemeColor, success]);
 
-  useEffect(() => {
-    if (!success) return;
-
-    loadTrackingMode().then(setTrackingMode);
-  }, [setTrackingMode, success]);
-
   // Durable preferences hydrate in the shell, not on the screen that happens
   // to need them first. These were loaded by the Calendar tab, so any screen
   // reached before it read a store still holding its initial value: the Cycle
   // tab told users predictions were off when their setting said on.
   useEffect(() => {
     if (!success) return;
-    loadPredictionPreferences().then(({ choice, filters }) => {
-      setPredictionChoice(choice);
-      setSelectedFilters(filters);
-    });
-  }, [setPredictionChoice, setSelectedFilters, success]);
+    Promise.all([loadPredictionPreferences(), loadTrackingMode()]).then(
+      ([{ choice, filters }, mode]) => {
+        setPredictionChoice(choice);
+        setSelectedFilters(filters);
+        setTrackingMode(mode);
+        setPreferencesLoaded(true);
+      },
+    );
+  }, [setPredictionChoice, setSelectedFilters, setTrackingMode, success]);
 
   const finalSelectedColor = themeColor as
     | "blue"
@@ -126,6 +126,11 @@ function AppShell() {
   const appState = useRef<AppStateStatus>(AppState.currentState);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isPasswordModalVisible, setIsPasswordModalVisible] = useState(false);
+  useRestoredPredictionsNotice(
+    preferencesLoaded &&
+      isAuthenticated &&
+      trackingMode === TRACKING_MODES.CYCLE,
+  );
   const router = useRouter();
   // Delete Data starts the app again from app/index.tsx: no navigator for one
   // commit, then a new one, as after the lock.

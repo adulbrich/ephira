@@ -96,33 +96,66 @@ export async function applyPredictionChoice({
   return { choice, filters: nextFilters, predictions };
 }
 
+const NOTICE_PENDING = "notice-pending";
+const REPAIR_DONE = "true";
+
 /**
  * Turns Predictions back on where an older version turned them off, once per
  * install.
  *
- * Up to 1.4.0, opening Settings with too few complete Cycles stored the choice
- * as off, and nothing recorded who had written it. The toggle was disabled
- * then too, so "off" with too few Cycles is that write, bar two cases: a user
- * who deleted Days after choosing it, or who chose it on 1.5.0. With enough
- * Cycles it may be the user's own, so it stays.
+ * From late 2025 up to 1.4.0, opening Settings with too few complete Cycles
+ * stored the choice as off, and nothing recorded who had written it. "Off"
+ * with too few Cycles is nearly always that write, and with enough it may be
+ * the user's own, so only the first is turned back on. It can still have been
+ * chosen, on 1.5.0 above all, so the user is told
+ * (`hooks/useRestoredPredictionsNotice.ts`).
  *
- * The marker is written on a new install as well, where a later "off" is
- * always the user's, and last, so a repair cut short runs again.
+ * The filter goes first and the marker last, so a repair cut short runs again.
+ * A new install gets the marker too: a later "off" there is the user's.
  */
 async function repairRevokedChoice(): Promise<void> {
   if (await getSetting(SettingsKeys.revokedPredictionChoiceRepaired)) return;
 
-  if (
+  const restore =
     !(await readCyclePredictionChoice()) &&
-    !(await loadPredictionAvailability()).hasEnough
-  ) {
+    !(await loadPredictionAvailability()).hasEnough;
+
+  if (restore) {
     await changeFilters(await loadCalendarFilters(), {
       add: PREDICTION_FILTER,
     });
     await insertSetting(SettingsKeys.cyclePredictions, JSON.stringify(true));
   }
 
-  await insertSetting(SettingsKeys.revokedPredictionChoiceRepaired, "true");
+  await insertSetting(
+    SettingsKeys.revokedPredictionChoiceRepaired,
+    restore ? NOTICE_PENDING : REPAIR_DONE,
+  );
+}
+
+/** Whether the repair turned Predictions back on and the user has yet to know. */
+export async function predictionsWereRestored(): Promise<boolean> {
+  try {
+    const marker = await getSetting(
+      SettingsKeys.revokedPredictionChoiceRepaired,
+    );
+    return marker?.value === NOTICE_PENDING;
+  } catch {
+    return false; // still pending at the next launch
+  }
+}
+
+/** The user has read that Predictions were turned back on. */
+export async function acknowledgeRestoredPredictions(): Promise<void> {
+  try {
+    await insertSetting(
+      SettingsKeys.revokedPredictionChoiceRepaired,
+      REPAIR_DONE,
+    );
+  } catch {
+    // Said again at the next launch, which beats never having been said.
+    console.error("Could not record that the notice was read");
+  }
 }
 
 /**

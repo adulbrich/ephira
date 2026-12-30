@@ -1,8 +1,10 @@
 import {
+  acknowledgeRestoredPredictions,
   applyPredictionChoice,
   loadPredictionAvailability,
   loadPredictionPreferences,
   predictionAvailability,
+  predictionsWereRestored,
 } from "@/services/predictionAvailability";
 import { SettingsKeys } from "@/constants/Settings";
 import { insertDay } from "@/db/operations/days";
@@ -218,11 +220,46 @@ describe("loading the preferences an older version left", () => {
     expect((await loadPredictionPreferences()).choice).toBe(false);
   });
 
+  it("says nothing of it where it turned nothing back on", async () => {
+    await loadPredictionPreferences();
+
+    expect(await predictionsWereRestored()).toBe(false);
+  });
+
   it("gives a new install the defaults and no filter it did not have", async () => {
     expect(await loadPredictionPreferences()).toEqual({
       choice: true,
       filters: [...DEFAULT_CALENDAR_FILTERS],
     });
+  });
+
+  it("says it turned them back on at every launch until the user has read it", async () => {
+    await storeRevoked();
+    await loadPredictionPreferences();
+    await loadPredictionPreferences();
+    expect(await predictionsWereRestored()).toBe(true);
+
+    await acknowledgeRestoredPredictions();
+    await loadPredictionPreferences();
+
+    expect(await predictionsWereRestored()).toBe(false);
+  });
+
+  it("leaves them off when the user turns them off before reading it", async () => {
+    await storeRevoked();
+    await loadPredictionPreferences();
+    await storeRevoked();
+
+    expect((await loadPredictionPreferences()).choice).toBe(false);
+  });
+
+  it("counts one Cycle as too few", async () => {
+    for (const date of ["2026-01-01", "2026-01-02", "2026-01-03"]) {
+      await insertDay(date, 3, REFERENCE_DAY);
+    }
+    await storeRevoked();
+
+    expect((await loadPredictionPreferences()).choice).toBe(true);
   });
 
   it("tries again at the next launch when the first one could not read", async () => {

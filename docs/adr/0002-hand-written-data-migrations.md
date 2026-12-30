@@ -20,7 +20,7 @@ The schema does not change, so there is no diff for drizzle-kit to generate. The
 
 ## Rationale
 
-The alternative to amending the convention is routing around it: a repair that runs from application code at startup, which is a migration that has to work out for itself whether it has run before. The convention was written before this case existed; amending it is cheaper and more honest than pretending it still covers everything.
+The alternative to amending the convention is routing around it: a repair that runs from application code at startup, which is a migration that has to work out for itself whether it has run before. A repair that SQL cannot express is the one exception (see Consequences). The convention was written before this case existed; amending it is cheaper and more honest than pretending it still covers everything.
 
 On not re-linking: the ids are gone, so matching would be a guess. Names are the only thing left to match on, and the catalogue is user-editable, so a wrong guess silently rewrites someone's health history and looks exactly like a right one. The data is already unreachable from the app. Deleting it acknowledges a loss that has already happened; re-linking would manufacture a record that was never true.
 
