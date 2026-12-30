@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor } from "@testing-library/react-native";
 import { Calendar } from "react-native-calendars";
 import { PaperProvider } from "react-native-paper";
+import PregnancyCalendarScreen from "@/app/(pregnancy-tabs)/calendar";
 import CalendarScreen from "@/app/(tabs)/calendar";
 import type { MarkedDates } from "@/constants/Interfaces";
 import { invalidateCatalogue } from "@/db/catalogue";
@@ -11,8 +12,12 @@ import {
   useCalendarFilters,
   usePredictedCycle,
   usePredictionChoice,
+  useSelectedDate,
+  useThemeColor,
 } from "@/stores/calendar-storage";
+import { usePregnancySelectedDate } from "@/stores/pregnancy-storage";
 import { addDays, formatAsISODate, startOfLocalDay } from "@/utils/dates";
+import { recordAppState, setClock } from "@/__tests__/helpers/appState";
 import { resetTestDatabase } from "@/__tests__/helpers/testDatabase";
 
 jest.mock("@/db/operations/setup", () =>
@@ -34,16 +39,21 @@ jest.mock("@/hooks/useLoggedDaysLive", () => ({
 
 // The month grid is the library's; what this screen decides is what it is given.
 jest.mock("react-native-calendars", () => ({ Calendar: jest.fn(() => null) }));
+jest.mock("@/hooks/usePregnancyMarkedDates", () => ({
+  usePregnancyMarkedDates: () => ({ markedDates: {} }),
+}));
 jest.mock("@/components/dayView/DayView", () => () => null);
+jest.mock("@/components/pregnancyDayView/PregnancyDayView", () => () => null);
 jest.mock(
   "@/components/animations/FadeInView",
   () =>
     ({ children }: { children: React.ReactNode }) =>
       children,
 );
+const mockFocus = { count: 0 };
 jest.mock("expo-router", () => ({
   useFocusEffect: (effect: () => void) =>
-    jest.requireActual("react").useEffect(effect, [effect]),
+    jest.requireActual("react").useEffect(effect, [effect, mockFocus.count]),
 }));
 
 const NOTE = /^Showing predicted cycles/;
@@ -105,4 +115,110 @@ it("names the filter and draws no forecast with one Cycle logged", async () => {
   expect(screen.getByText(PREDICTION_FILTER)).toBeOnTheScreen();
   expect(predictedDates()).toEqual([]);
   expect(screen.queryByText(NOTE)).toBeNull();
+});
+
+describe("on a new day (#422)", () => {
+  const EVENING = new Date(2026, 4, 4, 21, 0);
+  const AFTER_MIDNIGHT = new Date(2026, 4, 5, 0, 5);
+  const NEXT_MORNING = new Date(2026, 4, 5, 8, 0);
+
+  const calendar = () => {
+    const props = jest.mocked(Calendar).mock.lastCall?.[0];
+    if (!props) throw new Error("The calendar was not rendered");
+    return props;
+  };
+  const press = (dateString: string) =>
+    act(async () =>
+      calendar().onDayPress?.({ dateString } as Parameters<
+        NonNullable<ReturnType<typeof calendar>["onDayPress"]>
+      >[0]),
+    );
+  /**
+   * Renders the open screen again with nothing about the day passed to it. A
+   * saved flow does that in cycle mode, through the forecast; the theme is what
+   * both screens read.
+   */
+  const renderAgain = () =>
+    act(async () =>
+      useThemeColor.setState(({ themeColor }) => ({
+        themeColor: themeColor === "pink" ? "blue" : "pink",
+      })),
+    );
+
+  let app: ReturnType<typeof recordAppState>;
+
+  beforeEach(() => {
+    app = recordAppState();
+    setClock(EVENING);
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  it("lets the new day be picked and forecasts from it", async () => {
+    // Due on the 5th, which a forecast made on the 5th no longer predicts.
+    await logCycles(83, 55, 27);
+    await openCalendar();
+    await waitFor(() => expect(predictedDates()).toContain("2026-05-05"));
+    expect(calendar().maxDate).toBe("2026-05-04");
+
+    await app.leaveUntil(NEXT_MORNING);
+
+    expect(calendar().maxDate).toBe("2026-05-05");
+    await waitFor(() => expect(predictedDates()).not.toContain("2026-05-05"));
+    expect(predictedDates()).not.toEqual([]);
+  });
+
+  describe.each([
+    ["cycle", CalendarScreen, () => useSelectedDate.getState().date],
+    [
+      "pregnancy",
+      PregnancyCalendarScreen,
+      () => usePregnancySelectedDate.getState().date,
+    ],
+  ])("the Selected Date in %s mode", (_, Screen, selectedDate) => {
+    beforeEach(async () => {
+      await render(<Screen />, { wrapper: PaperProvider });
+      await act(async () => {});
+      expect(selectedDate()).toBe("2026-05-04");
+    });
+
+    it("moves to the new day if it was on today when the app was left", async () => {
+      await app.leaveUntil(NEXT_MORNING);
+      expect(selectedDate()).toBe("2026-05-05");
+    });
+
+    it("stays on another day the user picked", async () => {
+      await press("2026-04-20");
+      await app.leaveUntil(NEXT_MORNING);
+      expect(selectedDate()).toBe("2026-04-20");
+    });
+
+    it("stays put when midnight passes while logging", async () => {
+      jest.setSystemTime(AFTER_MIDNIGHT);
+      await renderAgain();
+      expect(selectedDate()).toBe("2026-05-04");
+
+      // Nor does a trip to another app after midnight move it.
+      await app.leaveUntil(new Date(2026, 4, 5, 0, 10));
+      expect(selectedDate()).toBe("2026-05-04");
+    });
+
+    it("is the new day when the tab is opened again", async () => {
+      jest.setSystemTime(AFTER_MIDNIGHT);
+      mockFocus.count++;
+      await renderAgain();
+      expect(selectedDate()).toBe("2026-05-05");
+    });
+
+    it("stays put on a return the same day", async () => {
+      await press("2026-04-20");
+      jest.mocked(Calendar).mockClear();
+      await app.leaveUntil(new Date(2026, 4, 4, 22, 30));
+      expect(selectedDate()).toBe("2026-04-20");
+      expect(Calendar).not.toHaveBeenCalled();
+    });
+  });
 });

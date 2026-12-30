@@ -14,7 +14,7 @@ import {
 import { switchTrackingMode } from "@/components/settings/TrackingModeSettings";
 import { TRACKING_MODES } from "@/constants/Settings";
 import { usePregnancySetup } from "@/hooks/usePregnancySetup";
-import { startOfLocalDay } from "@/utils/dates";
+import { useToday } from "@/hooks/useToday";
 import { loadPregnancyAnchor } from "@/db/pregnancyAnchor";
 import { formatDueDate, gestationalAge } from "@/utils/pregnancyDates";
 
@@ -26,7 +26,7 @@ export default function PregnancyHome() {
     DEFAULT_GESTATION_OFFSET_DAYS,
   );
 
-  const today = useMemo(() => startOfLocalDay(), []);
+  const today = useToday();
 
   const {
     setSetupVisible,
@@ -152,7 +152,12 @@ export default function PregnancyHome() {
 
                 <Button
                   mode="outlined"
-                  onPress={() => setSetupVisible(true)}
+                  onPress={() => {
+                    // Read into the dialog now, not when the screen loaded:
+                    // the week and day it opens on are today's.
+                    hydrateFromAnchor({ startDateIso, gestationOffsetDays });
+                    setSetupVisible(true);
+                  }}
                   style={styles.actionButton}
                 >
                   Edit Pregnancy Start

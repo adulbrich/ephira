@@ -1,4 +1,3 @@
-import { useCallback, useState } from "react";
 import {
   StyleSheet,
   View,
@@ -31,12 +30,9 @@ import {
   birthControlOptions,
   anyBirthControlOption,
 } from "@/constants/BirthControlTypes";
-import { useFocusEffect } from "expo-router";
-import { formatAsISODate } from "@/utils/dates";
+import { useSelectToday } from "@/hooks/useSelectToday";
 
 export default function FlowCalendar() {
-  const [key, setKey] = useState<string>("");
-
   // access state management
   const { date, setDate } = useSelectedDate();
   const { selectedFilters } = useCalendarFilters();
@@ -49,7 +45,7 @@ export default function FlowCalendar() {
   const theme = useTheme();
   const styles = makeStyles({ theme });
 
-  const today = formatAsISODate(new Date());
+  const { today, calendarKey, jumpToToday } = useSelectToday(date, setDate);
 
   const dismissKeyboard = () => {
     Keyboard.dismiss();
@@ -57,20 +53,6 @@ export default function FlowCalendar() {
 
   const { themeColor } = useThemeColor();
   const themeKey = `${theme.dark ? "dark" : "light"}-${themeColor}`;
-
-  // Set selected date to today when screen is focused
-  useFocusEffect(
-    useCallback(() => {
-      setDate(today);
-    }, [setDate, today]),
-  );
-
-  // the calendar doesn't expose a method to jump to today, so we have to
-  // change the key after setting the date to force a re-render
-  const jumpToToday = () => {
-    setDate(today);
-    setKey(date + String(Math.random()));
-  };
 
   return (
     <FadeInView duration={200} backgroundColor={theme.colors.background}>
@@ -94,7 +76,7 @@ export default function FlowCalendar() {
                 >
                   <Calendar
                     allowSelectionOutOfRange={false}
-                    key={key}
+                    key={calendarKey}
                     renderHeader={(date: object) => (
                       <CalendarHeader onJumpToToday={jumpToToday} date={date} />
                     )}

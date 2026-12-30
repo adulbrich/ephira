@@ -1,0 +1,121 @@
+/**
+ * Pregnancy mode reopened on another day than it was left on (#422).
+ */
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { Profiler } from "react";
+import { PaperProvider } from "react-native-paper";
+import PregnancyHome from "@/app/(pregnancy-tabs)/index";
+import PregnancyInfo from "@/app/(pregnancy-tabs)/info";
+import { loadPregnancyAnchor, savePregnancyAnchor } from "@/db/pregnancyAnchor";
+import { gestationalAge } from "@/utils/pregnancyDates";
+import { recordAppState, setClock } from "@/__tests__/helpers/appState";
+import { resetTestDatabase } from "@/__tests__/helpers/testDatabase";
+
+jest.mock("@/db/operations/setup", () =>
+  jest.requireActual("@/__tests__/helpers/testDatabase"),
+);
+jest.mock("expo-router", () => ({
+  router: { replace: jest.fn() },
+  useFocusEffect: (effect: () => void) =>
+    jest.requireActual("react").useEffect(effect, [effect]),
+}));
+// Reanimated needs its native worklets runtime, which Jest does not have.
+jest.mock(
+  "@/components/animations/FadeInView",
+  () => jest.requireActual("react-native").View,
+);
+
+const EVENING = new Date(2026, 4, 4, 21, 0);
+const LATER_THAT_EVENING = new Date(2026, 4, 4, 22, 30);
+const NEXT_MORNING = new Date(2026, 4, 5, 8, 0);
+
+let app: ReturnType<typeof recordAppState>;
+
+beforeEach(async () => {
+  resetTestDatabase();
+  app = recordAppState();
+  setClock(EVENING);
+  // Day 69 on the evening of 4 May: the last day of week 10.
+  await savePregnancyAnchor({
+    startDateIso: "2026-02-24",
+    gestationOffsetDays: 0,
+  });
+});
+
+afterEach(() => {
+  jest.useRealTimers();
+  jest.restoreAllMocks();
+});
+
+it("moves Home on to the new week and day", async () => {
+  await render(<PregnancyHome />, { wrapper: PaperProvider });
+  expect(await screen.findByText("Week 10 • Day 7")).toBeOnTheScreen();
+
+  await app.leaveUntil(NEXT_MORNING);
+
+  expect(await screen.findByText("Week 11 • Day 1")).toBeOnTheScreen();
+});
+
+it("moves Info on to the new week", async () => {
+  await render(<PregnancyInfo />, { wrapper: PaperProvider });
+  expect(await screen.findByText("Week 10")).toBeOnTheScreen();
+
+  await app.leaveUntil(NEXT_MORNING);
+
+  expect(await screen.findByText("Week 11")).toBeOnTheScreen();
+});
+
+it.each([
+  ["Home", PregnancyHome, "Week 10 • Day 7"],
+  ["Info", PregnancyInfo, "Week 10"],
+])("leaves %s alone on a return the same day", async (_, Screen, week) => {
+  const onRender = jest.fn();
+  await render(
+    <Profiler id="screen" onRender={onRender}>
+      <Screen />
+    </Profiler>,
+    { wrapper: PaperProvider },
+  );
+  await screen.findByText(week);
+  await act(async () => {});
+  onRender.mockClear();
+
+  await app.leaveUntil(LATER_THAT_EVENING);
+
+  expect(screen.getByText(week)).toBeOnTheScreen();
+  expect(onRender).not.toHaveBeenCalled();
+});
+
+it("opens setup on the new day's answers, so saving them moves nothing", async () => {
+  await render(<PregnancyHome />, { wrapper: PaperProvider });
+  await screen.findByText("Week 10 • Day 7");
+  const before = await loadPregnancyAnchor();
+  await app.leaveUntil(NEXT_MORNING);
+  await screen.findByText("Week 11 • Day 1");
+
+  await fireEvent.press(screen.getByText("Edit Pregnancy Start"));
+  await fireEvent.press(screen.getByText("I know how far along I am"));
+  await fireEvent.press(screen.getByText("Save"));
+  expect(await screen.findByText("Week 11 • Day 1")).toBeOnTheScreen();
+
+  const after = await loadPregnancyAnchor();
+  const dueDate = (anchor: typeof before) =>
+    gestationalAge(
+      anchor.startDateIso as string,
+      anchor.gestationOffsetDays,
+      NEXT_MORNING,
+    ).dueDate;
+  expect(dueDate(after)).toEqual(dueDate(before));
+});
+
+it("keeps an answer in progress when the day changes under it", async () => {
+  await render(<PregnancyHome />, { wrapper: PaperProvider });
+  await screen.findByText("Week 10 • Day 7");
+  await fireEvent.press(screen.getByText("Edit Pregnancy Start"));
+  expect(screen.getByText("Set up Pregnancy Progress")).toBeOnTheScreen();
+
+  await app.leaveUntil(NEXT_MORNING);
+
+  expect(await screen.findByText("Week 11 • Day 1")).toBeOnTheScreen();
+  expect(screen.getByText("Set up Pregnancy Progress")).toBeOnTheScreen();
+});

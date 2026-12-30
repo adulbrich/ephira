@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect } from "react";
 import {
   StyleSheet,
   View,
@@ -24,15 +24,12 @@ import CustomDay from "@/components/calendar/CustomDay";
 import { usePregnancyMarkedDates } from "@/hooks/usePregnancyMarkedDates";
 import { AppointmentColor, SpecialtyFilterColor } from "@/constants/Colors";
 import FadeInView from "@/components/animations/FadeInView";
-import { useFocusEffect } from "expo-router";
 import PregnancyDayView from "@/components/pregnancyDayView/PregnancyDayView";
-import { formatAsISODate } from "@/utils/dates";
+import { useSelectToday } from "@/hooks/useSelectToday";
 
 const DEFAULT_FILTERS = ["Appointments", "Symptoms"];
 
 export default function PregnancyCalendar() {
-  const [key, setKey] = useState<string>("");
-
   const { date, setDate } = usePregnancySelectedDate();
   const { selectedFilters, setSelectedFilters } = usePregnancyCalendarFilters();
 
@@ -40,7 +37,7 @@ export default function PregnancyCalendar() {
   const theme = useTheme();
   const styles = makeStyles({ theme });
 
-  const today = formatAsISODate(new Date());
+  const { calendarKey, jumpToToday } = useSelectToday(date, setDate);
 
   const { themeColor } = useThemeColor();
   const themeKey = `${theme.dark ? "dark" : "light"}-${themeColor}`;
@@ -60,17 +57,6 @@ export default function PregnancyCalendar() {
     };
     loadFilters();
   }, [setSelectedFilters]);
-
-  useFocusEffect(
-    useCallback(() => {
-      setDate(today);
-    }, [setDate, today]),
-  );
-
-  const jumpToToday = () => {
-    setDate(today);
-    setKey(date + String(Math.random()));
-  };
 
   const dismissKeyboard = () => Keyboard.dismiss();
 
@@ -95,7 +81,7 @@ export default function PregnancyCalendar() {
                   }}
                 >
                   <Calendar
-                    key={key}
+                    key={calendarKey}
                     renderHeader={(date: object) => (
                       <CalendarHeader onJumpToToday={jumpToToday} date={date} />
                     )}

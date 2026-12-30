@@ -12,7 +12,9 @@ This file is maintained lazily: terms are added when a design decision actually 
 
 **Section**: one loggable area of a Logged Day, as presented in the day view: Flow, Moods, Symptoms, Medications, Birth Control, Intercourse, Notes, and in pregnancy mode Kicks and Appointments. Sections are a property of what can be logged, not of which tracking mode is active; each mode renders its own subset. One Section is expanded at a time, and which one is local to the view showing it. The names live in `constants/Sections.ts`.
 
-**Selected Date**: which date the day view is showing. Shared, because the calendar picks it and the day view reads it. Only the date is shared: the Selected Date is not a Logged Day, and the day's contents belong to whatever is displaying them.
+**Selected Date**: which date the day view is showing. Shared, because the calendar picks it and the day view reads it. Only the date is shared: the Selected Date is not a Logged Day, and the day's contents belong to whatever is displaying them. It is Today when the calendar opens. It follows Today to a new day only when it was Today as the user left the app and the day changed before they came back; midnight passing with the app open does not move it, because the user may be logging.
+
+**Today**: the current calendar date in local time, the reference day for the phase, the Cycle day, the forecast and Gestational Age. It has one source, `services/today.ts`, which components read through `hooks/useToday.ts`, so an app left open or in the background moves to a new day everywhere at once. Code that acts at a moment, such as a save, reads the clock then.
 
 **Catalogue**: the set of Moods, Symptoms or Medications a user can choose from. Distinct from the entries that reference them. The Catalogue is edited rarely, in settings, while entries are written constantly, while logging. `moods`, `symptoms` and `medications` are Catalogue tables. It is read once and held; whoever edits it says so explicitly. Birth control is a Medication row distinguished by its `type`, and the day view offers it as its own Section.
 

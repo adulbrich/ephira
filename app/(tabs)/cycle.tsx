@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect } from "react";
 import {
   StyleSheet,
   View,
@@ -16,7 +16,7 @@ import CycleStatsCard from "@/components/cycle/CycleStatsCard";
 import TipsCard from "@/components/cycle/TipsCard";
 import { useCyclePhase } from "@/hooks/useCyclePhase";
 import { useFlowDays } from "@/hooks/useFlowDays";
-import { startOfLocalDay } from "@/utils/dates";
+import { useToday } from "@/hooks/useToday";
 import {
   usePredictedCycle,
   useDatabaseChangeNotifier,
@@ -116,7 +116,7 @@ export default function Cycle() {
   const { predictedCycle, setPredictedCycle } = usePredictedCycle();
   const { databaseChange } = useDatabaseChangeNotifier();
   const { predictionChoice } = usePredictionChoice();
-  const today = useMemo(() => startOfLocalDay(), []);
+  const today = useToday();
   const { cycleState, stats, loading, refresh } = useCyclePhase(
     flowData,
     predictedCycle,

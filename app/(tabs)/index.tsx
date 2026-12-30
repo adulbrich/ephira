@@ -10,15 +10,15 @@ import {
 import { getFlowTypeString } from "@/constants/Flow";
 import { useTheme, Text, Button } from "react-native-paper";
 import FadeInView from "@/components/animations/FadeInView";
-import { useState, useCallback, useEffect, useMemo } from "react";
+import { useState, useCallback, useEffect } from "react";
 import {
   getActiveBirthControlType,
   quickLogBirthControlForToday,
-  getTodaysBirthControlName,
+  getBirthControlNameLoggedOn,
   LONG_TERM_BC_TYPES,
 } from "@/db/quickBirthControl";
 import { useCyclePhase } from "@/hooks/useCyclePhase";
-import { startOfLocalDay } from "@/utils/dates";
+import { useToday } from "@/hooks/useToday";
 import { CYCLE_PHASES } from "@/constants/CyclePhases";
 import { useRouter } from "expo-router";
 import { refreshPredictions } from "@/services/cyclePredictions";
@@ -35,7 +35,7 @@ export default function HomeScreen() {
   const [loggedToday, setLoggedToday] = useState<string | null>(null);
   const { setDatabaseChange, databaseChange } = useDatabaseChangeNotifier();
   const { predictedCycle, setPredictedCycle } = usePredictedCycle();
-  const today = useMemo(() => startOfLocalDay(), []);
+  const today = useToday();
   const { cycleState, loading: cycleLoading } = useCyclePhase(
     flowData,
     predictedCycle,
@@ -56,9 +56,16 @@ export default function HomeScreen() {
 
   // Load active BC type and today's log status
   useEffect(() => {
+    let stale = false;
     getActiveBirthControlType().then(setActiveBCType);
-    getTodaysBirthControlName().then(setLoggedToday);
-  }, [databaseChange]);
+    getBirthControlNameLoggedOn(today).then((name) => {
+      if (!stale) setLoggedToday(name);
+    });
+
+    return () => {
+      stale = true;
+    };
+  }, [databaseChange, today]);
 
   const onQuickBC = useCallback(async () => {
     if (busy || loggedToday || !activeBCType) return;
