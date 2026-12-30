@@ -1,11 +1,8 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect } from "react";
 import { View, StyleSheet } from "react-native";
 import { List, Text, Divider, useTheme } from "react-native-paper";
-import {
-  upsertPregnancyDay,
-  getPregnancyDay,
-  getPregnancyAppointmentsForDate,
-} from "@/db/database";
+import { getPregnancyAppointmentsForDate } from "@/db/database";
+import { createPregnancyDaySaver } from "@/db/pregnancyDay";
 import {
   usePregnancySelectedDate,
   usePregnancyAppointments,
@@ -39,30 +36,29 @@ export default function PregnancyDayView() {
 
   const [saveMessageVisible, setSaveMessageVisible] = useState(false);
   const [saveMessageContent, setSaveMessageContent] = useState<string[]>([]);
-  const initialLoadComplete = useRef(false);
-  const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const isSavingRef = useRef(false);
 
-  // load data for selected date
+  // Everything about when and how a day is written lives in db/pregnancyDay.ts.
+  const [saver] = useState(createPregnancyDaySaver);
+
+  // Opening a day saves an edit still waiting on the one before it.
   useEffect(() => {
-    const fetchAll = async () => {
-      initialLoadComplete.current = false;
-
-      const day = await getPregnancyDay(date);
-      setKicks(day?.kicks ?? 0);
-      setSymptoms(day?.symptoms ? JSON.parse(day.symptoms) : []);
-      setMoods(day?.moods ? JSON.parse(day.moods) : []);
-      setNotes(day?.notes ?? "");
+    const open = async () => {
+      const day = await saver.open(date);
+      if (!day) return;
+      setKicks(day.kicks);
+      setSymptoms(day.symptoms);
+      setMoods(day.moods);
+      setNotes(day.notes);
 
       const appts = await getPregnancyAppointmentsForDate(date);
       setAppointments(appts);
 
       setExpandedAccordion(null);
-      initialLoadComplete.current = true;
     };
 
-    if (date) fetchAll();
+    if (date) open();
   }, [
+    saver,
     date,
     setKicks,
     setSymptoms,
@@ -72,55 +68,23 @@ export default function PregnancyDayView() {
     setExpandedAccordion,
   ]);
 
-  const save = useCallback(async () => {
-    if (isSavingRef.current) return;
-    isSavingRef.current = true;
-    try {
-      await upsertPregnancyDay(date, kicks, symptoms, moods, notes);
-      setSaveMessageContent(["Saved!"]);
-      setSaveMessageVisible(true);
-    } catch {
-      setSaveMessageContent(["Save failed. Please try again."]);
-      setSaveMessageVisible(true);
-    } finally {
-      isSavingRef.current = false;
-    }
-  }, [date, kicks, symptoms, moods, notes]);
-
-  const saveRef = useRef(save);
+  // On a change of date this runs with the last day's contents under the new
+  // date. The saver takes nothing for a day that has not loaded.
   useEffect(() => {
-    saveRef.current = save;
-  }, [save]);
+    saver
+      .schedule({ date, kicks, symptoms, moods, notes })
+      .then(({ status }) => {
+        if (status === "saved") {
+          setSaveMessageContent(["Saved!"]);
+          setSaveMessageVisible(true);
+        } else if (status === "failed") {
+          setSaveMessageContent(["Save failed. Please try again."]);
+          setSaveMessageVisible(true);
+        }
+      });
+  }, [saver, date, kicks, symptoms, moods, notes]);
 
-  // Flush, not cancel, when the date moves on or the view goes: the pending edit
-  // belongs to the day that is closing. Declared before the debounce, whose cleanup drops the
-  // timer; saveRef still holds that day's save, since cleanups run first.
-  useEffect(() => {
-    return () => {
-      if (!saveTimeoutRef.current) return;
-      clearTimeout(saveTimeoutRef.current);
-      saveTimeoutRef.current = null;
-      saveRef.current();
-    };
-  }, [date]);
-
-  // debounced auto-save whenever data changes
-  useEffect(() => {
-    if (!date || !initialLoadComplete.current) return;
-
-    if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
-    saveTimeoutRef.current = setTimeout(() => {
-      saveTimeoutRef.current = null;
-      saveRef.current();
-    }, 400);
-
-    return () => {
-      if (saveTimeoutRef.current) {
-        clearTimeout(saveTimeoutRef.current);
-        saveTimeoutRef.current = null;
-      }
-    };
-  }, [kicks, symptoms, moods, notes, date]);
+  useEffect(() => () => saver.close(), [saver]);
 
   return (
     <View style={{ backgroundColor: theme.colors.background }}>
