@@ -52,11 +52,11 @@ export default function NotificationSettings() {
     checkPermissionStatus();
   }, []);
 
-  // Update scheduled notification count when settings change
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reacts to the settings changing, not to the callback's identity
+  // Update scheduled notification count when settings or the forecast change
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reacts to those changing, not to the callback's identity
   useEffect(() => {
     updateScheduledCount();
-  }, [settings.enabled, predictionChoice]);
+  }, [settings.enabled, predictionChoice, predictedCycle]);
 
   const loadSettings = async () => {
     try {

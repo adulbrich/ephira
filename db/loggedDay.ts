@@ -446,6 +446,15 @@ export type LoggedDaySaver = {
   settled(): Promise<void>;
 };
 
+/** Whether a write moves what Cycles, and so the forecast, are made from. */
+function flowMoved(from: LoggedDay | null, to: LoggedDay): boolean {
+  return (
+    from?.flow !== to.flow ||
+    from.isCycleStart !== to.isCycleStart ||
+    from.isCycleEnd !== to.isCycleEnd
+  );
+}
+
 export const DEFAULT_SAVE_DELAY_MS = 100;
 
 /**
@@ -479,9 +488,15 @@ export function createLoggedDaySaver(options: {
    * it needs a function rather than a value.
    */
   now: () => Date;
+  /**
+   * Called after each write that moved the flow or a cycle marker. Per write,
+   * not per `schedule`: the pass that corrects a revert made mid-write answers
+   * to no caller.
+   */
+  onFlowSaved: () => void;
   delayMs?: number;
 }): LoggedDaySaver {
-  const { now } = options;
+  const { now, onFlowSaved } = options;
   const delayMs = options.delayMs ?? DEFAULT_SAVE_DELAY_MS;
 
   let baseline: LoggedDay | null = null;
@@ -516,6 +531,8 @@ export function createLoggedDaySaver(options: {
    */
   /** Writes `day`, moving the baseline with it if that day is still open. */
   const write = async (day: LoggedDay) => {
+    // Read before the write: another day can open while it runs.
+    const previous = baseline;
     inFlight = true;
     try {
       // now() at write time, not at schedule time: the accuracy check records
@@ -525,6 +542,7 @@ export function createLoggedDaySaver(options: {
     } finally {
       inFlight = false;
     }
+    if (flowMoved(previous, day)) onFlowSaved();
   };
 
   /**
