@@ -17,13 +17,30 @@ import {
   resetTestDatabase,
 } from "@/__tests__/helpers/testDatabase";
 import {
+  useData,
   useDatabaseChangeNotifier,
+  usePredictedCycle,
   useSelectedDate,
 } from "@/stores/calendar-storage";
 
 jest.mock("@/db/operations/setup", () =>
   jest.requireActual("@/__tests__/helpers/testDatabase"),
 );
+
+const mockScheduleNotifications = jest.fn();
+jest.mock("@/services/notificationService", () => ({
+  NotificationService: {
+    scheduleAllPredictionNotifications: (...args: unknown[]) =>
+      mockScheduleNotifications(...args),
+    clearAllPredictionNotifications: jest.fn(),
+  },
+}));
+
+/** The forecast runs from today, which has to stay near the Days logged here. */
+jest.mock("@/utils/dates", () => ({
+  ...jest.requireActual("@/utils/dates"),
+  startOfLocalDay: () => new Date(2026, 9, 4),
+}));
 
 const DAY = "2026-10-01";
 
@@ -166,5 +183,47 @@ describe("DayView on a day with two birth control methods", () => {
     await waitFor(async () =>
       expect(await storedMedications()).toEqual(["Pill", "Ring"]),
     );
+  });
+});
+
+/** The calendar forecasts for itself only while the Prediction filter is on. */
+describe("DayView saving what the forecast is made from", () => {
+  beforeEach(async () => {
+    mockScheduleNotifications.mockReset();
+    useData.setState({ data: [] });
+    usePredictedCycle.setState({ predictedCycle: [] });
+    for (const date of [
+      "2026-09-03",
+      "2026-09-04",
+      "2026-09-05",
+      "2026-10-02",
+      "2026-10-03",
+    ]) {
+      await saveLoggedDay({ ...emptyLoggedDay(date), flow: 2 }, CHECKED_ON);
+    }
+    await renderDayView();
+    await screen.findByText(/1 Selected/);
+  });
+
+  it("updates the flow Days, the forecast and the reminders", async () => {
+    // Completes the second Cycle, so there is a forecast where there was none.
+    await fireEvent.press(screen.getByText("Flow"));
+    await fireEvent.press(await screen.findByText("Medium"));
+
+    await waitFor(() =>
+      expect(usePredictedCycle.getState().predictedCycle).not.toEqual([]),
+    );
+    expect(useData.getState().data.map(({ date }) => date)).toContain(DAY);
+    expect(mockScheduleNotifications).toHaveBeenCalledWith(
+      usePredictedCycle.getState().predictedCycle,
+    );
+  });
+
+  it("leaves the forecast alone when a Symptom is saved", async () => {
+    await fireEvent.press(screen.getByText("Symptoms"));
+    await fireEvent.press(screen.getByText("Cramps"));
+    await screen.findByText("Symptoms Saved!");
+
+    expect(mockScheduleNotifications).not.toHaveBeenCalled();
   });
 });

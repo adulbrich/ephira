@@ -12,6 +12,7 @@ import {
   usePredictionChoice,
   usePredictedCycle,
   useCalendarFilters,
+  useData,
   useDatabaseChangeNotifier,
 } from "@/stores/calendar-storage";
 import { refreshPredictions } from "@/services/cyclePredictions";
@@ -35,6 +36,7 @@ export default function CyclePredictions() {
   const { setPredictedCycle } = usePredictedCycle();
   const { setSelectedFilters, selectedFilters } = useCalendarFilters();
   const { databaseChange } = useDatabaseChangeNotifier();
+  const { data: flowDays } = useData();
 
   const [dataStatus, setDataStatus] = useState<PredictionAvailability>({
     cycleCount: 0,
@@ -89,7 +91,7 @@ export default function CyclePredictions() {
     return () => {
       stale = true;
     };
-  }, [databaseChange]);
+  }, [databaseChange, flowDays]);
 
   // Keep the forecast in step with the data while predictions are on. It
   // re-runs when availability changes; refreshPredictions empties the forecast

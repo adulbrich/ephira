@@ -7,6 +7,7 @@ import {
 } from "@testing-library/react-native";
 import { PaperProvider } from "react-native-paper";
 import CyclePredictions from "@/components/settings/CyclePrediction";
+import { loadFlowDays } from "@/db/flowDays";
 import { insertDay } from "@/db/operations/days";
 import {
   DEFAULT_CALENDAR_FILTERS,
@@ -15,6 +16,7 @@ import {
 } from "@/db/preferences";
 import {
   useCalendarFilters,
+  useData,
   useDatabaseChangeNotifier,
   usePredictedCycle,
   usePredictionChoice,
@@ -77,4 +79,17 @@ it("keeps predictions on for a new install that opens Settings, and shows them o
       0,
     ),
   );
+});
+
+it("counts the Cycles again when a saved Day changes the flow Days", async () => {
+  await render(<CyclePredictions />, { wrapper: PaperProvider });
+  await fireEvent.press(screen.getByText(/^Cycle Predictions/));
+  await screen.findByText(/^No flow data logged yet/);
+
+  await logTwoCycles();
+  await act(async () => {
+    useData.getState().setData(await loadFlowDays());
+  });
+
+  await screen.findByText("Great! You have 2 complete cycles logged.");
 });

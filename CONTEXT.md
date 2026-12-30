@@ -8,7 +8,7 @@ This file is maintained lazily: terms are added when a design decision actually 
 
 **Day**: a calendar date the user has logged something against, stored in the `days` table and keyed by a unique `date` string. A Day exists only once something is logged for it.
 
-**Logged Day**: the whole of what the user has recorded for one Day: flow, notes, cycle start/end markers, intercourse, and the Moods, Symptoms and Medications selected. This is the unit the app loads and saves as one snapshot. It is a view over several tables, not a table itself.
+**Logged Day**: the whole of what the user has recorded for one Day: flow, notes, cycle start/end markers, intercourse, and the Moods, Symptoms and Medications selected. This is the unit the app loads and saves as one snapshot. It is a view over several tables, not a table itself. Saving a Day whose flow or cycle markers changed refreshes the forecast and its reminders (`stores/flow-changed.ts`), on whatever screen it is saved.
 
 **Section**: one loggable area of a Logged Day, as presented in the day view: Flow, Moods, Symptoms, Medications, Birth Control, Intercourse, Notes, and in pregnancy mode Kicks and Appointments. Sections are a property of what can be logged, not of which tracking mode is active; each mode renders its own subset. One Section is expanded at a time, and which one is local to the view showing it. The names live in `constants/Sections.ts`.
 
@@ -26,7 +26,7 @@ This file is maintained lazily: terms are added when a design decision actually 
 
 **Marked Dates**: the value handed to the calendar describing how each date should be drawn. Cycle mode encodes runs, with start and end caps, adjacency to neighbouring days, and confidence-scaled opacity for Prediction overlays. Pregnancy mode encodes point events. Both modes produce the same value type; they do not share the rules for building it.
 
-**Tracking Mode**: which of the two experiences the app is presenting, cycle or pregnancy. Durably a setting; expressed at runtime as which route group is mounted.
+**Tracking Mode**: which of the two experiences the app is presenting, cycle or pregnancy. Durably a setting; expressed at runtime as which route group is mounted. Pregnancy mode forecasts no period: there `refreshPredictions` does what it does with Predictions turned off, and opening the mode's tabs runs it.
 
 **Gestational Age**: the derived view of a pregnancy: given a stored start date, an offset and a reference day, it yields the pregnancy day, week, day within the week, trimester, due date and progress. Derived, never stored. The inverse mapping, from each setup answer back to a start date and offset, belongs to the same module. The week is not capped at 40, because a pregnancy can run past its due date; accessors that need a bounded week, such as baby size and week content, clamp for themselves. Progress and days remaining are bounded, since neither means anything past full term.
 

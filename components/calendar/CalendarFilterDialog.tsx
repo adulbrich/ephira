@@ -12,6 +12,7 @@ import { ScrollView, View, Platform, StyleSheet } from "react-native";
 import { useState, useEffect } from "react";
 import {
   useCalendarFilters,
+  useData,
   useDatabaseChangeNotifier,
   usePredictionChoice,
 } from "@/stores/calendar-storage";
@@ -112,6 +113,7 @@ export default function CalendarFilterDialog({
   setVisible: (visible: boolean) => void;
 }) {
   const databaseChange = useDatabaseChangeNotifier().databaseChange;
+  const { data: flowDays } = useData();
   const { selectedFilters, setSelectedFilters } = useCalendarFilters();
   const [tempSelectedFilters, setTempSelectedFilters] =
     useState<string[]>(selectedFilters);
@@ -155,7 +157,7 @@ export default function CalendarFilterDialog({
     return () => {
       stale = true;
     };
-  }, [databaseChange]);
+  }, [databaseChange, flowDays]);
 
   const applyFilter = async () => {
     // Flow-first ordering used to be written out here, and only here, which is

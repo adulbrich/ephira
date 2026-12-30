@@ -5,6 +5,7 @@ import {
   useSelectedDate,
   useDatabaseChangeNotifier,
 } from "@/stores/calendar-storage";
+import { followSavedFlow } from "@/stores/flow-changed";
 import { Section } from "@/constants/Sections";
 import { useCatalogue } from "@/hooks/useCatalogue";
 import FlowAccordion from "@/components/dayView/FlowAccordion";
@@ -72,7 +73,12 @@ export default function DayView() {
   const [saveMessageContent, setSaveMessageContent] = useState<string[]>([]);
 
   // Everything about when and how a day is written lives in db/loggedDay.ts.
-  const saver = useRef(createLoggedDaySaver({ now: () => new Date() })).current;
+  const saver = useRef(
+    createLoggedDaySaver({
+      now: () => new Date(),
+      onFlowSaved: followSavedFlow,
+    }),
+  ).current;
   const [lastSaved, setLastSaved] = useState<LoggedDay | null>(null);
   const loaded = useRef(false);
 
