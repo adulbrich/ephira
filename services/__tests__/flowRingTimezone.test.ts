@@ -6,9 +6,9 @@ import type { DayData } from "@/constants/Interfaces";
  *
  * The timezone is pinned for the whole suite in `jest.globalSetup.js`, which
  * runs before any worker spawns. Setting `process.env.TZ` from inside this file
- * does not work: on Linux the zone is already cached by the time `beforeAll`
- * runs, so the assignment is ignored and these cases pass vacuously in UTC --
- * which is exactly what happened on CI before the guard below caught it.
+ * does not work: a test sees a copy of `process.env`, so the assignment is
+ * ignored and these cases pass vacuously in UTC -- which is exactly what
+ * happened on CI before the guard below caught it.
  *
  * The first case asserts the offset actually took, so this file cannot pass for
  * the wrong reason. The defect it pins is invisible at offset zero.

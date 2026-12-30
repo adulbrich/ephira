@@ -74,6 +74,7 @@ describe.each([
   {
     zone: "Europe/Berlin",
     changesOn: [2026, 9, 25] as const,
+    noon: "2026-10-25T11:00:00.000Z",
     hours: 25,
     lastStart: "2026-09-26",
     predicted: ["2026-10-24", "2026-10-25", "2026-10-26", "2026-10-27"],
@@ -81,6 +82,7 @@ describe.each([
   {
     zone: "Asia/Beirut",
     changesOn: [2026, 2, 29] as const,
+    noon: "2026-03-29T09:00:00.000Z",
     hours: 23,
     lastStart: "2026-02-27",
     predicted: ["2026-03-27", "2026-03-28", "2026-03-29", "2026-03-30"],
@@ -88,6 +90,7 @@ describe.each([
   {
     zone: "America/Los_Angeles",
     changesOn: [2026, 2, 8] as const,
+    noon: "2026-03-08T19:00:00.000Z",
     hours: 23,
     lastStart: "2026-02-06",
     predicted: ["2026-03-06", "2026-03-07", "2026-03-08", "2026-03-09"],
@@ -95,6 +98,7 @@ describe.each([
   {
     zone: "America/Santiago",
     changesOn: [2026, 8, 6] as const,
+    noon: "2026-09-06T15:00:00.000Z",
     hours: 23,
     lastStart: "2026-08-07",
     predicted: ["2026-09-04", "2026-09-05", "2026-09-06", "2026-09-07"],
@@ -104,10 +108,13 @@ describe.each([
 
   beforeAll(() => setTimeZone(example.zone));
 
-  it("is over a day of that length, or the rest proves nothing", () => {
+  it("is in that zone, over a day of that length, or the rest proves nothing", () => {
     const start = new Date(year, month, date).getTime();
     const end = new Date(year, month, date + 1).getTime();
 
+    // Berlin's day is 23 hours long on Beirut's date too, so length alone
+    // does not tell the zones apart.
+    expect(new Date(year, month, date, 12).toISOString()).toBe(example.noon);
     expect((end - start) / (60 * 60 * 1000)).toBe(example.hours);
   });
 

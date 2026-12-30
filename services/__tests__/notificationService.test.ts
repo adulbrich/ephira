@@ -118,8 +118,9 @@ describe("prediction reminders", () => {
   });
 });
 
-/** Two Cycles, 28 days apart, so the next one is due on 26 February. */
 const today = new Date(2999, 1, 10);
+
+/** Two Cycles, 28 days apart, so the next one is due on 26 February. */
 async function logTwoCycles() {
   for (const date of [
     "2999-01-01",

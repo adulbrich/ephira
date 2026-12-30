@@ -20,7 +20,9 @@ module.exports = class TimeZoneEnvironment extends TestEnvironment {
   }
 
   async teardown() {
-    process.env.TZ = this.suiteZone;
+    // Assigning undefined would store the string "undefined".
+    if (this.suiteZone === undefined) delete process.env.TZ;
+    else process.env.TZ = this.suiteZone;
     await super.teardown();
   }
 };

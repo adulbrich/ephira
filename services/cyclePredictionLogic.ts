@@ -258,7 +258,8 @@ export function generatePredictions(
       if (d > referenceDate) {
         predictedDates.push({
           // Local, not UTC. toISOString dated every predicted day a day early
-          // east of UTC, and snapshots stored by 1.5.0 and earlier keep that.
+          // east of UTC, and snapshots 1.5.0 and earlier made on past days
+          // keep those dates.
           date: formatAsISODate(d),
           confidence: cycleConfidence,
         });
