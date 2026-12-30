@@ -15,7 +15,7 @@ import { insertPregnancyAppointment } from "@/db/operations/pregnancyAppointment
 import { insertSetting } from "@/db/operations/settings";
 import { savePregnancyAnchor } from "@/db/pregnancyAnchor";
 import { SettingsKeys } from "@/constants/Settings";
-import { moodEntries, pregnancyDays } from "@/db/schema";
+import { moodEntries, pregnancyDays, symptomEntries } from "@/db/schema";
 import { toCsv, toJson } from "@/services/exportRows";
 
 jest.mock("@/db/operations/setup", () =>
@@ -463,11 +463,59 @@ describe("detail on one of two rows for the same mood", () => {
       ])
       .run();
 
-    const { dailyData } = await exported();
+    const data = await exported();
+    const day = data.dailyData["2026-08-01"];
 
-    expect(dailyData["2026-08-01"].moods).toEqual(["Happy"]);
-    expect(dailyData["2026-08-01"].mood_details).toEqual([
-      { name: "Happy", intensity: 0 },
-    ]);
+    expect(day.moods).toEqual(["Happy"]);
+    expect(day.mood_details).toEqual([{ name: "Happy", intensity: 0 }]);
+    expect(toCsv(data)).toBe(
+      'Date,Flow Intensity,Notes,mood.Happy,mood.Happy.intensity\n2026-08-01,1,"",x,0',
+    );
+  });
+});
+
+describe("detail that says nothing the export can use", () => {
+  it("adds no key for a dose or a note stored as an empty string", async () => {
+    await insertMood("Happy", true);
+    await insertMedication("Ibuprofen", true, "medication", "");
+    await insertMedication("Pill", true, "birth control", "");
+    await insertDay("2026-08-01", 1, checkedOn);
+    const day = await idOf(getDay("2026-08-01"));
+    await insertMoodEntry(day, await idOf(getMood("Happy")), undefined, "");
+    await insertMedicationEntry(day, await idOf(getMedication("Ibuprofen")));
+    await insertMedicationEntry(day, await idOf(getMedication("Pill")));
+
+    expect(JSON.parse(toJson(await exported()))["2026-08-01"]).toEqual({
+      date: "2026-08-01",
+      flow_intensity: 1,
+      notes: "",
+      moods: ["Happy"],
+      symptoms: [],
+      medications: [{ name: "Ibuprofen" }],
+      birth_control: [{ name: "Pill" }],
+    });
+  });
+
+  it("leaves out an Entry whose Catalogue item is gone, as its name is", async () => {
+    // Foreign keys are off on device, so a phone can hold such a row.
+    await insertDay("2026-08-01", 1, checkedOn);
+    const day_id = await idOf(getDay("2026-08-01"));
+    const db = getTestDatabase();
+    db.run("PRAGMA foreign_keys = OFF");
+    try {
+      db.insert(moodEntries)
+        .values({ day_id, mood_id: 99, intensity: 3 })
+        .run();
+      db.insert(symptomEntries)
+        .values({ day_id, symptom_id: 99, notes: "gone" })
+        .run();
+    } finally {
+      db.run("PRAGMA foreign_keys = ON");
+    }
+
+    const day = (await exported()).dailyData["2026-08-01"];
+
+    expect(day.mood_details).toBeUndefined();
+    expect(day.symptom_details).toBeUndefined();
   });
 });

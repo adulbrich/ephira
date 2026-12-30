@@ -150,6 +150,24 @@ describe("the Pregnancy Anchor in the PDF", () => {
     ]);
   });
 
+  it("prints its dates in English when the font cannot draw the phone's", async () => {
+    const format = Date.prototype.toLocaleString;
+    const phone = jest
+      .spyOn(Date.prototype, "toLocaleString")
+      .mockImplementation(function (this: Date, locales, options) {
+        return format.call(this, locales ?? "ru", options);
+      });
+    try {
+      const [, pregnancy] = await pagesOfText({ ...data, pregnancyAnchor });
+
+      expect(phone).toHaveBeenCalledWith(undefined, expect.anything());
+      expect(pregnancy).toContain("Start date: June 1, 2026");
+      expect(pregnancy).toContain("Due date: February 22, 2027");
+    } finally {
+      phone.mockRestore();
+    }
+  });
+
   it("is enough for the heading when no pregnancy day was logged", async () => {
     const pages = await pagesOfText({
       ...data,
@@ -199,6 +217,12 @@ describe("what a cycle Day carries beyond flow, names and notes", () => {
     expect(row).toContain("Sad, Calm (Intensity: 0, Notes: late)");
     expect(row).toContain("Cramps (Notes: left side)");
     expect(row).toContain("Ibuprofen (Dose: 200 mg)");
+  });
+
+  it("prints an intensity with no note on its own", async () => {
+    expect(
+      await rowOf({ mood_details: [{ name: "Sad", intensity: 3 }] }),
+    ).toContain("Sad (Intensity: 3) Cramps");
   });
 
   it("prints a Day without any of it as it was", async () => {

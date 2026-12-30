@@ -87,6 +87,9 @@ describe("csvText", () => {
     "\r=1+1",
     " =1+1",
     "＝1+1",
+    "＋1",
+    "－1",
+    "＠SUM(A1)",
   ])("puts an apostrophe before %j, which a spreadsheet would run", (text) => {
     expect(csvText(text)).toBe(`"'${text}"`);
   });
