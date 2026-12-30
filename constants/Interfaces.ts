@@ -7,6 +7,8 @@
  * matching `stores/pregnancy-storage.tsx`.
  */
 
+import type { PregnancyAnchor } from "@/utils/pregnancyDates";
+
 export interface DayData {
   id: number;
   date: string;
@@ -52,22 +54,40 @@ export interface ExportDataHeaders {
   birth_control: string[];
 }
 
+/** What was recorded against one Mood or Symptom Entry, beyond its name. */
+export interface ExportEntryDetail {
+  name: string;
+  intensity?: number;
+  notes?: string;
+}
+
+/** A logged Medication, with what was recorded on the Entry and its dose. */
+export interface ExportMedication {
+  name: string;
+  time_taken?: string;
+  notes?: string;
+  dose?: string;
+}
+
 export interface ExportDayEntry {
   date: string;
   flow_intensity: number;
   notes?: string;
   moods: string[];
   symptoms: string[];
-  medications: {
-    name: string;
-    time_taken?: string;
-    notes?: string;
-  }[];
-  birth_control: {
-    name: string;
-    time_taken?: string;
-    notes?: string;
-  }[];
+  medications: ExportMedication[];
+  birth_control: ExportMedication[];
+  // Everything below is absent unless it carries something, so a Day without
+  // it is written as it was before the export knew these fields.
+  is_cycle_start?: true;
+  is_cycle_end?: true;
+  intercourse?: true;
+  /**
+   * Only the Entries with detail. `moods` and `symptoms` stay lists of names,
+   * which is how every file already written has them.
+   */
+  mood_details?: ExportEntryDetail[];
+  symptom_details?: ExportEntryDetail[];
 }
 
 /** What pregnancy mode logged for one date, from `pregnancy_days`. */
@@ -101,6 +121,8 @@ export interface ExportData {
   pregnancyDays: Record<string, ExportPregnancyDay>;
   /** Appointments keyed by date, oldest first within a date. */
   pregnancyAppointments: Record<string, ExportAppointment[]>;
+  /** The Pregnancy Anchor. Absent until pregnancy setup has been completed. */
+  pregnancyAnchor?: PregnancyAnchor;
 }
 
 export interface PredictedDate {

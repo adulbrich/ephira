@@ -2,8 +2,12 @@ import type {
   ExportAppointment,
   ExportData,
   ExportDayEntry,
+  ExportEntryDetail,
+  ExportMedication,
   ExportPregnancyDay,
 } from "@/constants/Interfaces";
+import { formatAsISODate, parseISODate } from "@/utils/dates";
+import { gestationalAge, type PregnancyAnchor } from "@/utils/pregnancyDates";
 
 /**
  * What one Day looks like in an export, above the format it is written in.
@@ -15,24 +19,28 @@ import type {
  * writes the file and hands it to the share sheet.
  */
 
-/** The name of a Medication, with whatever detail was recorded against it. */
-type LoggedMedication = {
-  name: string;
-  time_taken?: string;
-  notes?: string;
-};
-
 /**
- * The time and notes recorded against a birth control Entry, as one phrase.
+ * The time, dose and notes of a birth control Entry, as one phrase.
  *
  * This was written twice, with different labels and different separators:
  * `Time Taken: {t} Notes: {n}` in the CSV and `Time: {t}, Notes: {n}` in the
  * PDF. It is one fact about one Entry, so it reads the same in both now.
  */
-export function birthControlDetail(medication: LoggedMedication): string {
+export function birthControlDetail(medication: ExportMedication): string {
   const parts: string[] = [];
   if (medication.time_taken) parts.push(`Time: ${medication.time_taken}`);
+  if (medication.dose) parts.push(`Dose: ${medication.dose}`);
   if (medication.notes) parts.push(`Notes: ${medication.notes}`);
+  return parts.join(", ");
+}
+
+/** The intensity and notes of a Mood or Symptom Entry, as one phrase. */
+export function entryDetail(detail: ExportEntryDetail | undefined): string {
+  const parts: string[] = [];
+  if (detail?.intensity !== undefined) {
+    parts.push(`Intensity: ${detail.intensity}`);
+  }
+  if (detail?.notes) parts.push(`Notes: ${detail.notes}`);
   return parts.join(", ");
 }
 
@@ -46,6 +54,20 @@ export function birthControlDetail(medication: LoggedMedication): string {
  */
 export function csvField(value: string | undefined | null): string {
   return `"${(value ?? "").replace(/"/g, '""')}"`;
+}
+
+/**
+ * Free text that is a whole cell of its own, blank when there is none.
+ *
+ * A spreadsheet runs a cell that starts with one of these characters as a
+ * formula, quoted or not, so an apostrophe goes in front to make it text. The
+ * JSON keeps what was written. Only the columns added with this function use
+ * it: the older ones (`Notes`, `pregnancy.notes`, `appointments`) are pinned
+ * to the bytes files already have.
+ */
+export function csvText(value: string | undefined): string {
+  if (!value) return "";
+  return csvField(/^\s*[=+\-@＝＋－＠]/.test(value) ? `'${value}` : value);
 }
 
 /**
@@ -97,7 +119,15 @@ function exportDates(data: ExportData): string[] {
     data.dailyData,
     data.pregnancyDays,
     data.pregnancyAppointments,
+    data.pregnancyAnchor ? { [data.pregnancyAnchor.startDateIso]: true } : {},
   );
+}
+
+/** The Pregnancy Anchor, on the one date the files carry it under. */
+function anchorOn(date: string, data: ExportData): PregnancyAnchor | undefined {
+  return data.pregnancyAnchor?.startDateIso === date
+    ? data.pregnancyAnchor
+    : undefined;
 }
 
 /**
@@ -109,6 +139,13 @@ function exportDates(data: ExportData): string[] {
  * `flow_intensity`: a 0 there would claim a cycle Day the database does not
  * hold, and an import would create it.
  *
+ * The Pregnancy Anchor is a setting, not a row with a date, but it holds one:
+ * its start date. It is filed there as `pregnancy_anchor`, so every key is
+ * still a date and every value still an entry with a `date`. A reserved key
+ * beside the dates would break a reader that iterates the values. It carries
+ * both halves of the Anchor, which is what `savePregnancyAnchor` takes, so an
+ * import has nothing to work out.
+ *
  * The file used to be `JSON.stringify(dailyData, null, 2)`. Without pregnancy
  * data it still is, byte for byte, and with it every cycle entry keeps its
  * shape; the pregnancy keys are additions.
@@ -117,11 +154,16 @@ export function toJson(data: ExportData): string {
   const byDate: Record<string, object> = {};
 
   for (const date of exportDates(data)) {
+    const anchor = anchorOn(date, data);
     // Undefined keys are left out of the file by JSON.stringify.
     byDate[date] = {
       ...(data.dailyData[date] ?? { date }),
       pregnancy: data.pregnancyDays[date],
       appointments: data.pregnancyAppointments[date],
+      pregnancy_anchor: anchor && {
+        start_date: anchor.startDateIso,
+        gestation_offset_days: anchor.gestationOffsetDays,
+      },
     };
   }
 
@@ -146,6 +188,79 @@ function pregnancyHeadersOf(
   return { symptoms: [...symptoms], moods: [...moods] };
 }
 
+/** One CSV column of cycle data: its header, and its cell for a Day. */
+type CycleColumn = { header: string; cell: (entry: ExportDayEntry) => string };
+
+const mark = (logged: boolean | undefined) => (logged ? "x" : "");
+
+/** The columns after the date, flow and notes. */
+function cycleColumnsOf({ headers, dailyData }: ExportData): CycleColumn[] {
+  const entries = Object.values(dailyData);
+  const columns: CycleColumn[] = [];
+  const add = (header: string, cell: CycleColumn["cell"]) =>
+    columns.push({ header, cell });
+  // A column no Day fills is left out, so a phone without that data writes
+  // the file it always has.
+  const addIfFilled = (header: string, cell: CycleColumn["cell"]) => {
+    if (entries.some((entry) => cell(entry) !== "")) add(header, cell);
+  };
+  /** A mark for each name, then its intensity and notes where recorded. */
+  const addEntries = (
+    kind: "symptom" | "mood",
+    names: string[],
+    loggedOn: (entry: ExportDayEntry) => string[],
+    detailsOn: (entry: ExportDayEntry) => ExportEntryDetail[] | undefined,
+  ) => {
+    for (const name of names) {
+      const detail = (entry: ExportDayEntry) =>
+        detailsOn(entry)?.find((recorded) => recorded.name === name);
+      add(`${kind}.${name}`, (entry) => mark(loggedOn(entry).includes(name)));
+      addIfFilled(`${kind}.${name}.intensity`, (entry) =>
+        String(detail(entry)?.intensity ?? ""),
+      );
+      addIfFilled(`${kind}.${name}.notes`, (entry) =>
+        csvText(detail(entry)?.notes),
+      );
+    }
+  };
+
+  addIfFilled("Cycle Start", (entry) => mark(entry.is_cycle_start));
+  addIfFilled("Cycle End", (entry) => mark(entry.is_cycle_end));
+  addIfFilled("Intercourse", (entry) => mark(entry.intercourse));
+
+  addEntries(
+    "symptom",
+    headers.symptoms,
+    (entry) => entry.symptoms,
+    (entry) => entry.symptom_details,
+  );
+  addEntries(
+    "mood",
+    headers.moods,
+    (entry) => entry.moods,
+    (entry) => entry.mood_details,
+  );
+  for (const name of headers.medications) {
+    const logged = (entry: ExportDayEntry) =>
+      entry.medications.find((medication) => medication.name === name);
+    add(`medication.${name}`, (entry) => mark(logged(entry) !== undefined));
+    addIfFilled(`medication.${name}.dose`, (entry) =>
+      csvText(logged(entry)?.dose),
+    );
+  }
+  for (const name of headers.birth_control) {
+    const logged = (entry: ExportDayEntry) =>
+      entry.birth_control.find((birthControl) => birthControl.name === name);
+    add(`birth_control.${name}`, (entry) => mark(logged(entry) !== undefined));
+    add(`birth_control.${name}.notes`, (entry) => {
+      const birthControl = logged(entry);
+      return birthControl ? csvField(birthControlDetail(birthControl)) : "";
+    });
+  }
+
+  return columns;
+}
+
 /**
  * The whole export as CSV text: a header row, then one row per date.
  *
@@ -155,17 +270,11 @@ function pregnancyHeadersOf(
  */
 export function toCsv(data: ExportData): string {
   const { headers, dailyData, pregnancyDays, pregnancyAppointments } = data;
-  const headerRow = [...headers.base_header];
-
-  for (const symptom of headers.symptoms) headerRow.push(`symptom.${symptom}`);
-  for (const mood of headers.moods) headerRow.push(`mood.${mood}`);
-  for (const medication of headers.medications) {
-    headerRow.push(`medication.${medication}`);
-  }
-  for (const birthControl of headers.birth_control) {
-    headerRow.push(`birth_control.${birthControl}`);
-    headerRow.push(`birth_control.${birthControl}.notes`);
-  }
+  const cycleColumns = cycleColumnsOf(data);
+  const headerRow = [
+    ...headers.base_header,
+    ...cycleColumns.map((column) => column.header),
+  ];
 
   const cycleWidth = headerRow.length;
   const hasPregnancyDays = Object.keys(pregnancyDays).length > 0;
@@ -184,6 +293,12 @@ export function toCsv(data: ExportData): string {
   }
   const pregnancyWidth = headerRow.length - cycleWidth;
   if (hasAppointments) headerRow.push("appointments");
+  if (data.pregnancyAnchor) {
+    headerRow.push(
+      "pregnancy_anchor.start_date",
+      "pregnancy_anchor.gestation_offset_days",
+    );
+  }
 
   const rows: string[] = [headerRow.map(csvHeader).join(",")];
   const blank = (width: number) => Array<string>(width).fill("");
@@ -191,7 +306,7 @@ export function toCsv(data: ExportData): string {
   for (const date of exportDates(data)) {
     const entry = dailyData[date];
     const row = entry
-      ? cycleCells(entry, headers)
+      ? cycleCells(entry, cycleColumns)
       : [date, ...blank(cycleWidth - 1)];
 
     if (hasPregnancyDays) {
@@ -206,6 +321,13 @@ export function toCsv(data: ExportData): string {
       const appointments = pregnancyAppointments[date];
       row.push(appointments ? csvField(appointmentsDetail(appointments)) : "");
     }
+    if (data.pregnancyAnchor) {
+      const anchor = anchorOn(date, data);
+      row.push(
+        anchor?.startDateIso ?? "",
+        String(anchor?.gestationOffsetDays ?? ""),
+      );
+    }
 
     rows.push(row.join(","));
   }
@@ -213,35 +335,13 @@ export function toCsv(data: ExportData): string {
   return rows.join("\n");
 }
 
-function cycleCells(
-  entry: ExportDayEntry,
-  headers: ExportData["headers"],
-): string[] {
-  const row: string[] = [
+function cycleCells(entry: ExportDayEntry, columns: CycleColumn[]): string[] {
+  return [
     entry.date,
     String(entry.flow_intensity),
     csvField(entry.notes),
+    ...columns.map((column) => column.cell(entry)),
   ];
-
-  for (const symptom of headers.symptoms) {
-    row.push(entry.symptoms.includes(symptom) ? "x" : "");
-  }
-  for (const mood of headers.moods) {
-    row.push(entry.moods.includes(mood) ? "x" : "");
-  }
-  for (const medication of headers.medications) {
-    row.push(entry.medications.some((m) => m.name === medication) ? "x" : "");
-  }
-  for (const birthControl of headers.birth_control) {
-    const logged = entry.birth_control.find((bc) => bc.name === birthControl);
-    if (logged) {
-      row.push("x", csvField(birthControlDetail(logged)));
-    } else {
-      row.push("", "");
-    }
-  }
-
-  return row;
 }
 
 function pregnancyCells(
@@ -384,4 +484,33 @@ export function dayLabel(date: string, canDraw: CanDraw): string {
     DAY_LABEL_OPTIONS,
     canDraw,
   );
+}
+
+const DATE_LABEL_OPTIONS: Intl.DateTimeFormatOptions = {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+};
+
+/**
+ * The Pregnancy Anchor as the PDF prints it: both halves, then the due
+ * date they give, which is what a provider asks for.
+ */
+export function anchorLines(
+  anchor: PregnancyAnchor,
+  canDraw: CanDraw,
+): string[] {
+  const label = (date: string) =>
+    readableLabel(new Date(`${date}T00:00:00Z`), DATE_LABEL_OPTIONS, canDraw);
+  const { startDateIso, gestationOffsetDays: days } = anchor;
+  const { dueDate } = gestationalAge(
+    startDateIso,
+    days,
+    parseISODate(startDateIso),
+  );
+
+  return [
+    `Start date: ${label(startDateIso)} (${days} ${days === 1 ? "day" : "days"} pregnant)`,
+    `Due date: ${label(formatAsISODate(dueDate))}`,
+  ];
 }

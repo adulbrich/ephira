@@ -7,11 +7,17 @@ import {
 } from "pdf-lib";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
-import type { ExportData, ExportDayEntry } from "../../constants/Interfaces";
+import type {
+  ExportData,
+  ExportDayEntry,
+  ExportEntryDetail,
+} from "../../constants/Interfaces";
 import {
+  anchorLines,
   appointmentsDetail,
   birthControlDetail,
   dayLabel,
+  entryDetail,
   groupEntriesByMonth,
   kicksText,
   monthLabel,
@@ -172,25 +178,50 @@ const pregnancyColumns = [
   "Notes",
 ];
 
-/** A cycle Day's cells after its date. */
+/** A name, with any detail after it in parentheses. */
+function withDetail(name: string, detail: string): string {
+  return detail ? `${name} (${detail})` : name;
+}
+
+/** Mood or Symptom names as one cell, each with what was recorded on it. */
+function namesCell(names: string[], details: ExportEntryDetail[] = []): string {
+  return names
+    .map((name) =>
+      withDetail(name, entryDetail(details.find((d) => d.name === name))),
+    )
+    .join(", ");
+}
+
+/**
+ * A cycle Day's cells after its date. The page has no room for a column each,
+ * so cycle markers print under the flow they bound, and intercourse ahead of
+ * the notes.
+ */
 function cycleRow(entry: ExportDayEntry): string[] {
-  const medList = entry.medications.map((m) => m.name).join(", ");
+  const flow = [
+    flowMap[entry.flow_intensity],
+    entry.is_cycle_start && "(cycle start)",
+    entry.is_cycle_end && "(cycle end)",
+  ];
+
+  const medList = entry.medications
+    .map((m) => withDetail(m.name, m.dose ? `Dose: ${m.dose}` : ""))
+    .join(", ");
 
   const bcList = entry.birth_control
-    .map((bc) => {
-      const detail = birthControlDetail(bc);
-      return `${bc.name}${detail ? ` (${detail})` : ""}`;
-    })
+    .map((bc) => withDetail(bc.name, birthControlDetail(bc)))
     .join(", ");
 
   const combinedMedList = [medList, bcList].filter(Boolean).join(", ");
 
   return [
-    flowMap[entry.flow_intensity] ?? "",
-    entry.moods.join(", "),
-    entry.symptoms.join(", "),
+    flow.filter(Boolean).join(" "),
+    namesCell(entry.moods, entry.mood_details),
+    namesCell(entry.symptoms, entry.symptom_details),
     combinedMedList,
-    entry.notes ?? "",
+    [entry.intercourse && "Intercourse: yes", entry.notes]
+      .filter(Boolean)
+      .join("; "),
   ];
 }
 
@@ -206,8 +237,8 @@ function pregnancyRow({ day, appointments }: PregnancyExportEntry) {
 }
 
 /**
- * The export as a PDF: cycle Days by month, then pregnancy mode's days and
- * appointments by month under their own heading, from a new page. The website
+ * The export as a PDF: cycle Days by month, then pregnancy mode's Anchor, days
+ * and appointments under their own heading, from a new page. The website
  * offers the PDF as the copy to hand a provider, so it carries both.
  */
 export async function exportPDF(data: ExportData) {
@@ -252,6 +283,18 @@ export async function exportPDF(data: ExportData) {
         size: fontSize + 6,
         font: boldFont,
         color: rgb(0.1, 0.1, 0.1),
+      });
+    };
+
+    const drawLine = (text: string) => {
+      y -= lineHeight;
+
+      page.drawText(drawableText(text, encodable), {
+        x: margin,
+        y,
+        size: fontSize,
+        font,
+        color: rgb(0, 0, 0),
       });
     };
 
@@ -352,9 +395,14 @@ export async function exportPDF(data: ExportData) {
     drawMonths(cycleDays, cycleColumns, cycleRow);
 
     const pregnancyDates = pregnancyEntries(data);
-    if (pregnancyDates.length > 0) {
+    const anchor = data.pregnancyAnchor;
+    if (pregnancyDates.length > 0 || anchor) {
       if (cycleDays.length > 0) addPage();
       drawSectionTitle("Pregnancy");
+      if (anchor) {
+        y -= lineSpacing;
+        for (const line of anchorLines(anchor, canDraw)) drawLine(line);
+      }
       drawMonths(pregnancyDates, pregnancyColumns, pregnancyRow);
     }
 

@@ -12,6 +12,7 @@ import {
   parseStoredNames,
 } from "@/db/operations/pregnancyDays";
 import { getAllPregnancyAppointments } from "@/db/operations/pregnancyAppointments";
+import { loadPregnancyAnchor } from "@/db/pregnancyAnchor";
 import {
   getSetting,
   insertSetting,
@@ -25,9 +26,28 @@ import { SettingsKeys } from "@/constants/Settings";
 import { getDrizzleDatabase } from "@/db/operations/setup";
 import * as schema from "@/db/schema";
 import { eq } from "drizzle-orm";
-import type { ExportData } from "@/constants/Interfaces";
+import type { ExportData, ExportEntryDetail } from "@/constants/Interfaces";
 
 const db = getDrizzleDatabase();
+
+/**
+ * `details` with one Entry's detail added, or as it was when the Entry has
+ * none or its name is already there: the join repeats a Mood for every pairing
+ * of a Symptom and a Medication on its Day, and a Symptom likewise.
+ */
+function addDetail(
+  details: ExportEntryDetail[] | undefined,
+  name: string,
+  intensity: number | null,
+  notes: string | null,
+): ExportEntryDetail[] | undefined {
+  if (intensity === null && !notes) return details;
+  if (details?.some((detail) => detail.name === name)) return details;
+  return [
+    ...(details ?? []),
+    { name, intensity: intensity ?? undefined, notes: notes || undefined },
+  ];
+}
 
 export async function getAllDataAsJson() {
   try {
@@ -36,9 +56,17 @@ export async function getAllDataAsJson() {
         date: schema.days.date,
         flow_intensity: schema.days.flow_intensity,
         notes: schema.days.notes,
+        is_cycle_start: schema.days.is_cycle_start,
+        is_cycle_end: schema.days.is_cycle_end,
+        intercourse: schema.days.intercourse,
         mood_name: schema.moods.name,
+        mood_intensity: schema.moodEntries.intensity,
+        mood_notes: schema.moodEntries.notes,
         symptom_name: schema.symptoms.name,
+        symptom_intensity: schema.symptomEntries.intensity,
+        symptom_notes: schema.symptomEntries.notes,
         medication_name: schema.medications.name,
+        medication_dose: schema.medications.dose,
         medication_type: schema.medications.type,
         medication_time: schema.medicationEntries.time_taken,
         medication_notes: schema.medicationEntries.notes,
@@ -91,7 +119,28 @@ export async function getAllDataAsJson() {
           symptoms: [],
           medications: [],
           birth_control: [],
+          is_cycle_start: entry.is_cycle_start || undefined,
+          is_cycle_end: entry.is_cycle_end || undefined,
+          intercourse: entry.intercourse || undefined,
         };
+      }
+
+      const day = exportData.dailyData[entry.date];
+      if (entry.mood_name) {
+        day.mood_details = addDetail(
+          day.mood_details,
+          entry.mood_name,
+          entry.mood_intensity,
+          entry.mood_notes,
+        );
+      }
+      if (entry.symptom_name) {
+        day.symptom_details = addDetail(
+          day.symptom_details,
+          entry.symptom_name,
+          entry.symptom_intensity,
+          entry.symptom_notes,
+        );
       }
 
       if (
@@ -125,6 +174,7 @@ export async function getAllDataAsJson() {
           name: entry.medication_name,
           time_taken: entry.medication_time || undefined,
           notes: entry.medication_notes || undefined,
+          dose: entry.medication_dose || undefined,
         });
 
         if (!exportData.headers.medications.includes(entry.medication_name)) {
@@ -143,6 +193,7 @@ export async function getAllDataAsJson() {
           name: entry.medication_name,
           time_taken: entry.medication_time || undefined,
           notes: entry.medication_notes || undefined,
+          dose: entry.medication_dose || undefined,
         });
 
         if (!exportData.headers.birth_control.includes(entry.medication_name)) {
@@ -153,7 +204,7 @@ export async function getAllDataAsJson() {
 
     // Pregnancy mode's tables, whichever mode is on now: the privacy policy
     // tells people to export before they change phones, and a mode switched
-    // off still has its rows. The Pregnancy Anchor in settings is not here.
+    // off still has its rows, and its Anchor.
     for (const day of await getAllPregnancyDays()) {
       exportData.pregnancyDays[day.date] = {
         kicks: day.kicks ?? undefined,
@@ -170,6 +221,11 @@ export async function getAllDataAsJson() {
         type: appointment.type || undefined,
         notes: appointment.notes || undefined,
       });
+    }
+
+    const { startDateIso, gestationOffsetDays } = await loadPregnancyAnchor();
+    if (startDateIso) {
+      exportData.pregnancyAnchor = { startDateIso, gestationOffsetDays };
     }
 
     return exportData;
