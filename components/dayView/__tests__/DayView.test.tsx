@@ -9,7 +9,8 @@ import {
 import { PaperProvider } from "react-native-paper";
 import DayView from "@/components/dayView/DayView";
 import { addCatalogueItem, invalidateCatalogue } from "@/db/catalogue";
-import { emptyLoggedDay, saveLoggedDay } from "@/db/loggedDay";
+import { emptyLoggedDay, loadLoggedDay, saveLoggedDay } from "@/db/loggedDay";
+import { insertMedication } from "@/db/operations/medications";
 import { symptoms } from "@/db/schema";
 import {
   getTestDatabase,
@@ -111,5 +112,59 @@ describe("DayView", () => {
 
     await screen.findByText(/October 2, 2026/);
     expect(symptomsOpen()).toBe(false);
+  });
+});
+
+/** Quick-logging one method, switching and quick-logging the other does this. */
+describe("DayView on a day with two birth control methods", () => {
+  const storedMedications = async () =>
+    (await loadLoggedDay(DAY)).medications.map(({ name }) => name).sort();
+
+  const openSection = (title: string) =>
+    fireEvent.press(screen.getByText(title));
+
+  beforeEach(async () => {
+    await addCatalogueItem("medication", "Ibuprofen");
+    for (const method of ["Pill", "Patch", "Ring"]) {
+      await insertMedication(method, true, "birth control");
+    }
+    invalidateCatalogue();
+    await saveLoggedDay(
+      {
+        ...emptyLoggedDay(DAY),
+        medications: [{ name: "Pill", timeTaken: "8:00 AM" }],
+      },
+      CHECKED_ON,
+    );
+    await saveLoggedDay(
+      {
+        ...emptyLoggedDay(DAY),
+        medications: [
+          { name: "Pill", timeTaken: "8:00 AM" },
+          { name: "Patch" },
+        ],
+      },
+      CHECKED_ON,
+    );
+    await renderDayView();
+    await screen.findByText(/Pill|Patch/);
+  });
+
+  it("keeps both when a medication is selected", async () => {
+    await openSection("Medications");
+    await fireEvent.press(await screen.findByText("Ibuprofen"));
+
+    await waitFor(async () =>
+      expect(await storedMedications()).toEqual(["Ibuprofen", "Patch", "Pill"]),
+    );
+  });
+
+  it("changes only the method it shows", async () => {
+    await openSection("Birth Control");
+    await fireEvent.press(await screen.findByText("Ring"));
+
+    await waitFor(async () =>
+      expect(await storedMedications()).toEqual(["Pill", "Ring"]),
+    );
   });
 });
