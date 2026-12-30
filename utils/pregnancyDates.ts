@@ -33,9 +33,11 @@ export const formatDueDate = (date: Date): string =>
 export type GestationalAge = {
   /** Days elapsed, where the first day of the pregnancy is day 0. */
   pregnancyDay: number;
-  /** One-based, and deliberately not capped at 40. */
+  /** Whole weeks so far, as a provider counts: day 73 is 10, plus 3 days. */
+  completedWeeks: number;
+  /** The week in progress: one-based, and deliberately not capped at 40. */
   weekNumber: number;
-  /** 0 to 6 within `weekNumber`. */
+  /** 0 to 6: the days past `completedWeeks`. */
   dayInWeek: number;
   trimesterLabel: string;
   /** The day the pregnancy is counted from. Setup needs it; it was re-derived. */
@@ -69,14 +71,15 @@ export function gestationalAge(
   );
 
   const pregnancyDayZero = addDays(startDate, -gestationOffsetDays);
+  const completedWeeks = Math.floor(pregnancyDay / DAYS_IN_WEEK);
+  const weekNumber = completedWeeks + 1;
 
   return {
     pregnancyDay,
-    weekNumber: Math.floor(pregnancyDay / DAYS_IN_WEEK) + 1,
+    completedWeeks,
+    weekNumber,
     dayInWeek: pregnancyDay % DAYS_IN_WEEK,
-    trimesterLabel: getTrimesterLabel(
-      Math.floor(pregnancyDay / DAYS_IN_WEEK) + 1,
-    ),
+    trimesterLabel: getTrimesterLabel(weekNumber),
     pregnancyDayZero,
     dueDate: addDays(pregnancyDayZero, FULL_TERM_DAYS),
     dueDaysRemaining: Math.max(0, FULL_TERM_DAYS - pregnancyDay),
@@ -84,7 +87,20 @@ export function gestationalAge(
   };
 }
 
-/** What the user told us during setup, in the terms they were asked. */
+/** "10 weeks, 3 days": how far along, in the terms setup asks for it. */
+export function formatWeeksAndDays({
+  completedWeeks,
+  dayInWeek,
+}: Pick<GestationalAge, "completedWeeks" | "dayInWeek">): string {
+  const weeks = `${completedWeeks} ${completedWeeks === 1 ? "week" : "weeks"}`;
+  const days = `${dayInWeek} ${dayInWeek === 1 ? "day" : "days"}`;
+  return `${weeks}, ${days}`;
+}
+
+/**
+ * What the user told us during setup, in the terms they were asked. `weeks` are
+ * completed weeks, not the number of the week they are in.
+ */
 export type SetupAnswer =
   | { method: "dueDate"; dueDate: Date }
   | { method: "weeksPregnant"; weeks: number; days: number }
@@ -123,8 +139,7 @@ export function anchorFromSetupAnswer(
       break;
 
     case "weeksPregnant":
-      pregnancyDayToday =
-        Math.max(0, answer.weeks - 1) * DAYS_IN_WEEK + answer.days;
+      pregnancyDayToday = answer.weeks * DAYS_IN_WEEK + answer.days;
       break;
 
     case "lastPeriod":
@@ -185,6 +200,7 @@ export type PregnancySetupDefaults = {
   dueDate: Date;
   lastPeriod: Date;
   conceptionDate: Date;
+  /** Completed weeks, as in `SetupAnswer`. */
   weeks: number;
   days: number;
 };
@@ -193,7 +209,7 @@ export type PregnancySetupDefaults = {
  * The other direction: an anchor back to the answers setup asks for.
  *
  * `anchorFromSetupAnswer` turns an answer into an anchor; this turns an anchor
- * back into the dates and the week each question should open with, so both
+ * back into the dates and the weeks each question should open with, so both
  * directions of the mapping live in this module. The setup hook used to
  * recompute pregnancy day zero and the due date itself, by the same arithmetic
  * `gestationalAge` had already done.
@@ -223,10 +239,10 @@ export function setupDefaultsFromAnchor(
     lastPeriod: age.pregnancyDayZero,
     conceptionDate: addDays(age.pregnancyDayZero, CONCEPTION_DAYS_AFTER_LMP),
     // Clamped here, so what the stepper shows is what saving accepts.
-    // Hydration wrote the uncapped week, the stepper clamped it for display,
-    // and saving validated the raw value: at week 43 the dialog showed 42 and
-    // then refused it as outside 0-42.
-    weeks: clampPregnancyValue(age.weekNumber, 0, MAX_PREGNANCY_WEEK_INPUT),
+    // Hydration wrote the uncapped weeks, the stepper clamped them for display,
+    // and saving validated the raw value: at 43 the dialog showed 42 and then
+    // refused it as outside 0-42.
+    weeks: clampPregnancyValue(age.completedWeeks, 0, MAX_PREGNANCY_WEEK_INPUT),
     days: age.dayInWeek,
   };
 }

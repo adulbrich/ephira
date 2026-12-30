@@ -3,13 +3,15 @@ import {
   DEFAULT_GESTATION_OFFSET_DAYS,
   FULL_TERM_DAYS,
   CONCEPTION_TO_CURRENT_DAY_OFFSET,
+  MAX_DAY_IN_WEEK_INPUT,
   MAX_GESTATION_OFFSET_DAYS,
   MAX_PREGNANCY_WEEK_INPUT,
   MIN_GESTATION_OFFSET_DAYS,
 } from "@/constants/Pregnancy";
-import { formatAsISODate } from "@/utils/dates";
+import { addDays, formatAsISODate } from "@/utils/dates";
 import {
   anchorFromSetupAnswer,
+  formatWeeksAndDays,
   gestationalAge,
   parseGestationOffset,
   setupDefaultsFromAnchor,
@@ -141,9 +143,9 @@ describe("anchorFromSetupAnswer", () => {
     [
       "ten weeks and three days",
       { method: "weeksPregnant", weeks: 10, days: 3 },
-      9 * DAYS_IN_WEEK + 3,
+      73,
     ],
-    ["week one, day zero", { method: "weeksPregnant", weeks: 1, days: 0 }, 0],
+    ["one week", { method: "weeksPregnant", weeks: 1, days: 0 }, 7],
     [
       "a last period fifty days ago",
       { method: "lastPeriod", lastPeriod: day("2026-01-10") },
@@ -171,6 +173,31 @@ describe("anchorFromSetupAnswer", () => {
     },
   );
 
+  it("gives ten weeks and three days the due date of a period 73 days ago", () => {
+    // Two answers about one pregnancy. The round trips above and in setup
+    // passed while both directions counted weeks from 1 (#429).
+    const dueDate = (answer: SetupAnswer) => {
+      const anchor = anchorFromSetupAnswer(answer, day("2026-12-30"));
+      return formatAsISODate(
+        gestationalAge(
+          anchor.startDateIso,
+          anchor.gestationOffsetDays,
+          day("2026-12-30"),
+        ).dueDate,
+      );
+    };
+
+    expect(dueDate({ method: "weeksPregnant", weeks: 10, days: 3 })).toBe(
+      "2027-07-25",
+    );
+    expect(
+      dueDate({
+        method: "lastPeriod",
+        lastPeriod: addDays(day("2026-12-30"), -73),
+      }),
+    ).toBe("2027-07-25");
+  });
+
   it("anchors a last-period answer on the period itself, needing no offset", () => {
     const anchor = anchorFromSetupAnswer(
       { method: "lastPeriod", lastPeriod: day("2026-01-10") },
@@ -190,7 +217,7 @@ describe("anchorFromSetupAnswer", () => {
     ).toBe("2026-03-01");
   });
 
-  it("treats week zero as day zero rather than a negative day", () => {
+  it("treats zero weeks as day zero", () => {
     const anchor = anchorFromSetupAnswer(
       { method: "weeksPregnant", weeks: 0, days: 0 },
       today,
@@ -286,12 +313,28 @@ describe("setupDefaultsFromAnchor", () => {
     expect(defaults.weeks).toBe(10);
     expect(defaults.days).toBe(3);
     // Day zero, the last period and the conception date all follow from it.
-    expect(formatAsISODate(defaults.lastPeriod)).toBe("2026-06-10");
-    expect(formatAsISODate(defaults.conceptionDate)).toBe("2026-06-24");
-    expect(formatAsISODate(defaults.dueDate)).toBe("2027-03-17");
+    expect(formatAsISODate(defaults.lastPeriod)).toBe("2026-06-03");
+    expect(formatAsISODate(defaults.conceptionDate)).toBe("2026-06-17");
+    expect(formatAsISODate(defaults.dueDate)).toBe("2027-03-10");
   });
 
-  it("round-trips a pregnancy at week 43 without changing the anchor", () => {
+  it("gives back every number of weeks and days setup accepts", () => {
+    for (let weeks = 0; weeks <= MAX_PREGNANCY_WEEK_INPUT; weeks++) {
+      for (let days = 0; days <= MAX_DAY_IN_WEEK_INPUT; days++) {
+        const anchor = anchorFromSetupAnswer(
+          { method: "weeksPregnant", weeks, days },
+          REFERENCE,
+        );
+
+        expect(setupDefaultsFromAnchor(anchor, REFERENCE)).toMatchObject({
+          weeks,
+          days,
+        });
+      }
+    }
+  });
+
+  it("opens on a week it accepts once a pregnancy is past the largest", () => {
     // The dialog used to display 42 for this pregnancy and then refuse to save
     // it, because hydration wrote the uncapped week, the stepper clamped it
     // and saving validated the raw value.
@@ -321,5 +364,21 @@ describe("setupDefaultsFromAnchor", () => {
 
     expect(defaults.lastPeriod).toEqual(age.pregnancyDayZero);
     expect(defaults.dueDate).toEqual(age.dueDate);
+  });
+});
+
+describe("formatWeeksAndDays", () => {
+  it.each([
+    [73, "10 weeks, 3 days"],
+    [70, "10 weeks, 0 days"],
+    [8, "1 week, 1 day"],
+    [3, "0 weeks, 3 days"],
+    [301, "43 weeks, 0 days"],
+  ])("says pregnancy day %i as %s", (pregnancyDay, text) => {
+    const today = day("2026-03-01");
+
+    expect(
+      formatWeeksAndDays(gestationalAge("2026-03-01", pregnancyDay, today)),
+    ).toBe(text);
   });
 });
