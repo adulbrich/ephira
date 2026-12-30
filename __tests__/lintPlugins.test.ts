@@ -33,32 +33,45 @@ afterEach(() => {
   fs.rmSync(folder, { recursive: true });
 });
 
-function lint(code: string): string {
-  fs.writeFileSync(path.join(folder, "example.ts"), code);
+function lint(file: string, code: string) {
+  fs.writeFileSync(path.join(folder, file), code);
   const biome = path.join(root, "node_modules/@biomejs/biome/bin/biome");
   const run = spawnSync(
     process.execPath,
-    [biome, "lint", "--vcs-enabled=false", "example.ts"],
+    [biome, "lint", "--vcs-enabled=false", file],
     { cwd: folder, encoding: "utf8" },
   );
-  const output = run.stdout + run.stderr;
-  // Or a Biome that could not start would pass for one with nothing to report.
-  expect(output).toContain("Checked 1 file");
-  return output;
+  return { status: run.status, output: run.stdout + run.stderr };
 }
 
 it.each([
   ["a module", REQUIRE, 'export const a = require("./dates");\n'],
+  ["a typed module", REQUIRE, 'export const a = require<string>("./b");\n'],
+  ["a built path", REQUIRE, `export const a = require(\`./\${1}.png\`);\n`],
+  ["a joined path", REQUIRE, 'export const a = require("./a" + ".png");\n'],
   ["a computed name", ENV, "export const a = (k: string) => process.env[k];\n"],
   ["destructuring", ENV, "const { A } = process.env;\nexport const a = A;\n"],
+  ["typed", ENV, "const { A }: any = process.env;\nexport const a = A;\n"],
+  [
+    "a second one",
+    ENV,
+    "const b = 1,\n  { A } = process.env;\nexport { A, b };\n",
+  ],
+  ["a copy", ENV, "const env = process.env;\nexport const a = env.A;\n"],
 ])("reports %s", (_name, message, code) => {
-  expect(lint(code)).toContain(message);
+  for (const file of ["example.ts", "example.tsx"]) {
+    const { status, output } = lint(file, code);
+    expect(output).toContain(message);
+    expect(status).toBe(1);
+  }
 });
 
 it.each([
-  ["an asset", 'export const a = require("../assets/images/icon.png");\n'],
+  ["an image", 'export const a = require("../assets/images/icon.png");\n'],
+  ["a font", 'export const a = require("../assets/fonts/Mono.ttf");\n'],
   ["a name in full", "export const a = process.env.EXPO_OS;\n"],
 ])("allows %s", (_name, code) => {
-  expect(lint(code)).toContain("Checked 1 file");
-  expect(lint(code)).not.toMatch(/example\.ts:\d+:\d+ plugin/);
+  const { status, output } = lint("example.tsx", code);
+  expect(output).toContain("Checked 1 file");
+  expect(status).toBe(0);
 });

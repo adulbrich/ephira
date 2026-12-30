@@ -51,7 +51,10 @@
     "enabled": true,
     "domains": { "react": "recommended" },
     "rules": {
+      // Some of these only warn. `--error-on-warnings` makes CI, the hook and
+      // `npm run lint` fail on them.
       "preset": "recommended",
+      "complexity": { "noUselessConstructor": "error" },
       // Nursery rules can change between releases, which the pinned version
       // covers.
       "nursery": {

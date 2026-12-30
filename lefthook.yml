@@ -11,7 +11,7 @@ pre-commit:
     # Each tool picks its own files from the staged list: Biome by
     # `files.includes`, the prose check by its extension list.
     biome:
-      run: npx biome check --no-errors-on-unmatched {staged_files}
+      run: npx biome check --error-on-warnings --no-errors-on-unmatched {staged_files}
     prose:
       run: node scripts/check-prose.mjs {staged_files}
     # A migration touches four files (docs/adr/0002); all four must agree.

@@ -75,7 +75,7 @@ export default function PregnancyHome() {
       setLoading(false);
     }
   }, [
-    // biome-ignore lint/nursery/useReactCompiler: an extra dependency is harmless here
+    // biome-ignore lint/nursery/useReactCompiler: a false alarm on try/finally, every dependency is used
     hydrateFromAnchor,
     setSetupVisible,
   ]);

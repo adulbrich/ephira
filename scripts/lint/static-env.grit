@@ -1,11 +1,11 @@
-// Expo replaces `process.env.NAME` with its value when it bundles, by matching
-// that exact text. Any other way of reading it is undefined in the app.
+// Expo fills in `process.env.NAME` when it bundles. It cannot when the name is
+// computed or read off a copy of `process.env`, and the app gets undefined.
 engine biome(1.0)
 language js(typescript, jsx)
 
 or {
   `process.env[$name]`,
-  `const $names = process.env`
+  JsVariableDeclarator(initializer=JsInitializerClause(expression=`process.env`))
 } as $read where {
   register_diagnostic(span=$read, message="Write process.env.NAME in full. Expo cannot fill in a name it cannot see.")
 }

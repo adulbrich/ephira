@@ -67,7 +67,7 @@ jobs:
           node scripts/check-commit-message.mjs --range "origin/$BASE_REF..HEAD"
       - name: Lint and check formatting
         run: |
-          npx biome ci .
+          npx biome ci --error-on-warnings .
       - name: Typecheck
         run: |
           npm run typecheck
