@@ -14,10 +14,12 @@ jest.mock("@/db/operations/setup", () =>
 );
 
 const mockScheduleNotifications = jest.fn();
+const mockClearNotifications = jest.fn();
 jest.mock("@/services/notificationService", () => ({
   NotificationService: {
     scheduleAllPredictionNotifications: (...args: unknown[]) =>
       mockScheduleNotifications(...args),
+    clearAllPredictionNotifications: () => mockClearNotifications(),
   },
 }));
 
@@ -46,6 +48,7 @@ async function logTwoCycles() {
 beforeEach(() => {
   resetTestDatabase();
   mockScheduleNotifications.mockReset();
+  mockClearNotifications.mockReset();
 });
 
 describe("refreshPredictions", () => {
@@ -225,7 +228,8 @@ describe("refreshPredictions with Predictions turned off", () => {
     expect(await refreshPredictions(REFERENCE_DAY)).toEqual([]);
 
     expect(stored()).toEqual([]);
-    expect(mockScheduleNotifications).toHaveBeenCalledWith([]);
+    expect(mockClearNotifications).toHaveBeenCalled();
+    expect(mockScheduleNotifications).not.toHaveBeenCalled();
   });
 
   it("keeps the snapshots made while they were on", async () => {
@@ -251,5 +255,6 @@ describe("refreshPredictions with Predictions turned off", () => {
 
     expect(stored()).toEqual([]);
     expect(mockScheduleNotifications).not.toHaveBeenCalled();
+    expect(mockClearNotifications).not.toHaveBeenCalled();
   });
 });

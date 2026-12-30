@@ -17,6 +17,7 @@ type Reminder = { identifier: string; content: { data?: { type?: string } } };
 
 let mockScheduled: Reminder[] = [];
 let mockNextId = 0;
+let mockPermission = "granted";
 
 /** Every native call answers later, which is what lets two runs overlap. */
 const mockLater = <T>(answer: () => T) =>
@@ -24,7 +25,7 @@ const mockLater = <T>(answer: () => T) =>
 
 jest.mock("expo-notifications", () => ({
   SchedulableTriggerInputTypes: { DATE: "date" },
-  getPermissionsAsync: () => mockLater(() => ({ status: "granted" })),
+  getPermissionsAsync: () => mockLater(() => ({ status: mockPermission })),
   getAllScheduledNotificationsAsync: () => mockLater(() => [...mockScheduled]),
   cancelScheduledNotificationAsync: (identifier: string) =>
     mockLater(() => {
@@ -53,6 +54,7 @@ const SETTINGS: NotificationSettings = {
 beforeEach(async () => {
   resetTestDatabase();
   mockScheduled = [];
+  mockPermission = "granted";
   await NotificationService.saveNotificationSettings(SETTINGS);
 });
 
@@ -106,9 +108,14 @@ describe("prediction reminders", () => {
 
     expect(mockScheduled).toHaveLength(2);
   });
+});
 
-  it("leaves none once Predictions are turned off, whatever refreshes next", async () => {
-    const today = new Date(2999, 1, 10);
+describe("reminders once Predictions are turned off", () => {
+  const today = new Date(2999, 1, 10);
+  const turnOff = () =>
+    applyPredictionChoice({ choice: false, filters: [], referenceDay: today });
+
+  beforeEach(async () => {
     for (const date of [
       "2999-01-01",
       "2999-01-02",
@@ -121,16 +128,23 @@ describe("prediction reminders", () => {
     }
     await refreshPredictions(today);
     expect(mockScheduled).not.toEqual([]);
+  });
 
-    await applyPredictionChoice({
-      choice: false,
-      filters: [],
-      referenceDay: today,
-    });
+  it("leaves none, whatever refreshes next", async () => {
+    await turnOff();
     expect(mockScheduled).toEqual([]);
 
     // What Home and Cycle run on the next database change.
     await refreshPredictions(today);
+    expect(mockScheduled).toEqual([]);
+  });
+
+  it("leaves none when the notification permission was withdrawn", async () => {
+    // The OS keeps them scheduled and shows them if it is granted again.
+    mockPermission = "denied";
+
+    await turnOff();
+
     expect(mockScheduled).toEqual([]);
   });
 });

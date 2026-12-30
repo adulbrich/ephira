@@ -50,7 +50,9 @@ export function refreshPredictions(
 
 async function refresh(referenceDay: Date): Promise<PredictedDate[]> {
   if (!(await readCyclePredictionChoice())) {
-    await remindOf([]);
+    // Not an empty schedule, which would leave them when the permission or the
+    // reminder settings stand in the way.
+    await NotificationService.clearAllPredictionNotifications();
     return [];
   }
 
@@ -61,15 +63,12 @@ async function refresh(referenceDay: Date): Promise<PredictedDate[]> {
     : [];
 
   await savePredictions(predictions, referenceDay);
-  await remindOf(predictions);
 
-  return predictions;
-}
-
-async function remindOf(predictions: PredictedDate[]): Promise<void> {
   try {
     await NotificationService.scheduleAllPredictionNotifications(predictions);
   } catch (error) {
     console.error("Error scheduling prediction notifications:", error);
   }
+
+  return predictions;
 }
