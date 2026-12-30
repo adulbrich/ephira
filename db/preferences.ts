@@ -1,4 +1,5 @@
 import { getSetting, insertSetting } from "@/db/operations/settings";
+import { PREDICTION_FILTER } from "@/db/selectedFilters";
 import { SettingsKeys, TRACKING_MODES } from "@/constants/Settings";
 
 /**
@@ -16,8 +17,16 @@ import { SettingsKeys, TRACKING_MODES } from "@/constants/Settings";
 /** Predictions are on unless the user has turned them off. */
 export const DEFAULT_CYCLE_PREDICTION_CHOICE = true;
 
-/** What a new user sees on the calendar before they choose. */
-export const DEFAULT_CALENDAR_FILTERS = ["Flow", "Any Birth Control"] as const;
+/**
+ * What a new user sees on the calendar before they choose. The Prediction
+ * filter is in it because the choice above is on: the calendar draws a forecast
+ * only with both.
+ */
+export const DEFAULT_CALENDAR_FILTERS = [
+  "Flow",
+  "Any Birth Control",
+  PREDICTION_FILTER,
+] as const;
 
 /** The colour a new user starts with. */
 export const DEFAULT_THEME_COLOR = "purple";
