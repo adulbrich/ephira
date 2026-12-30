@@ -1,4 +1,5 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "astro",
   "ignoreCommand": "sh ignored-build-step.sh"
 }
