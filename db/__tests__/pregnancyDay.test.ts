@@ -381,6 +381,18 @@ describe("an edit made while a save is running", () => {
     expect(await storedKicks()).toBe(0);
   });
 
+  it("is compared with that save when its day was reopened and closed", async () => {
+    const { saver, release } = await saverWithSaveRunning();
+    await saver.open(DATE);
+
+    const undone = saver.schedule(aDay());
+    saver.close();
+    release();
+
+    expect((await undone).status).toBe("saved");
+    expect(await storedKicks()).toBe(0);
+  });
+
   it("is not taken for a day reopened during that save until it loads", async () => {
     // The view still holds the contents of the day it is leaving.
     const { saver, release } = await saverWithSaveRunning();

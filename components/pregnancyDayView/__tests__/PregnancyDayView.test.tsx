@@ -20,12 +20,12 @@ beforeEach(() => {
 
 afterEach(() => jest.restoreAllMocks());
 
-/** Holds the next save open until the returned function lets it finish. */
+/** Holds the next save open until the returned function ends or fails it. */
 function holdNextSave() {
   const save = pregnancyDays.upsertPregnancyDay;
-  let release = () => {};
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
+  let release = (_error?: Error) => {};
+  const held = new Promise<void>((resolve, reject) => {
+    release = (error) => (error ? reject(error) : resolve());
   });
   jest
     .spyOn(pregnancyDays, "upsertPregnancyDay")
@@ -33,7 +33,7 @@ function holdNextSave() {
       await held;
       await save(...day);
     });
-  return () => act(async () => release());
+  return (error?: Error) => act(async () => release(error));
 }
 
 /** Waits out the time an edit rests before it is saved. */
@@ -180,6 +180,19 @@ describe("an edit made while an earlier save is still running", () => {
 
     expect(usePregnancySelectedDate.getState().kicks).toBe(3);
     expect((await getPregnancyDay("2026-05-04"))?.kicks).toBe(3);
+  });
+
+  it("is saved by the view that opened again when that save fails", async () => {
+    const { release, view } = await openWithSaveRunning();
+
+    await view.unmount();
+    await render(<PregnancyDayView />, { wrapper: PaperProvider });
+    await settle();
+    await release(new Error("disk full"));
+    await outlastDebounce();
+
+    expect(usePregnancySelectedDate.getState().kicks).toBe(1);
+    expect((await getPregnancyDay("2026-05-04"))?.kicks).toBe(1);
   });
 
   it("is there when its day is picked again before that save finishes", async () => {

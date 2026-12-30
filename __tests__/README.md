@@ -35,6 +35,8 @@ module-level `const db = getDrizzleDatabase()` in each operations file runs, and
   `resetTestDatabase()`, which empties every table and keeps the schema.
 - **The Catalogue cache outlives a reset.** Call `invalidateCatalogue()` from
   `db/catalogue.ts` after `resetTestDatabase()` when a test reads the Catalogue.
+- **So does the queue of writes in `db/pregnancyDay.ts`.** A test that holds a
+  save open must let it end, or the next test's edits wait behind it.
 - **SQLCipher is not exercised.** `better-sqlite3` has none, so the suite proves
   the launch sequence in `db/databaseFile.ts` with a fake device and says
   nothing about encryption (docs/adr/0005 has the device check).
