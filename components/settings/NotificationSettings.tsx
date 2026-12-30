@@ -10,11 +10,12 @@ import {
 } from "react-native-paper";
 import { ThemedView } from "@/components/ThemedView";
 import { useNotifications } from "@/hooks/useNotifications";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   type NotificationSettings as NotificationSettingsType,
   DEFAULT_NOTIFICATION_SETTINGS,
 } from "@/constants/Notifications";
+import { refreshPredictions } from "@/services/cyclePredictions";
 import { NotificationService } from "@/services/notificationService";
 import { TRACKING_MODES } from "@/constants/Settings";
 import {
@@ -22,6 +23,7 @@ import {
   usePredictionChoice,
   useTrackingMode,
 } from "@/stores/calendar-storage";
+import { startOfLocalDay } from "@/utils/dates";
 import DateTimePicker, {
   type DateTimePickerEvent,
 } from "@react-native-community/datetimepicker";
@@ -36,7 +38,7 @@ export default function NotificationSettings() {
     getScheduledNotifications,
   } = useNotifications();
 
-  const { predictedCycle } = usePredictedCycle();
+  const { predictedCycle, setPredictedCycle } = usePredictedCycle();
   const { predictionChoice } = usePredictionChoice();
   const { trackingMode } = useTrackingMode();
   const [settings, setSettings] = useState<NotificationSettingsType>(
@@ -51,6 +53,26 @@ export default function NotificationSettings() {
     loadSettings();
     checkPermissionStatus();
   }, []);
+
+  // Without the permission, reminders stop following the forecast and the old
+  // ones stay scheduled. Screens refresh them when they mount, which a grant
+  // made while this one is open would have to wait for.
+  const lackedPermission = useRef(false);
+  useEffect(() => {
+    if (permissionStatus !== "granted") {
+      lackedPermission.current = permissionStatus !== null;
+      return;
+    }
+    if (!lackedPermission.current) return;
+
+    lackedPermission.current = false;
+    refreshPredictions(startOfLocalDay())
+      .then(setPredictedCycle)
+      .catch(() => {
+        // Without the error, whose message can carry the query's values.
+        console.error("Could not refresh the forecast");
+      });
+  }, [permissionStatus, setPredictedCycle]);
 
   // Update scheduled notification count when settings or the forecast change
   // biome-ignore lint/correctness/useExhaustiveDependencies: reacts to those changing, not to the callback's identity
@@ -90,16 +112,33 @@ export default function NotificationSettings() {
     setScheduledCount(scheduled.length);
   };
 
+  // Android can take the permission away with reminders on and still let the app
+  // ask. They show as off then, so that one tap asks. Once it cannot ask, the
+  // Blocked card says why none come, and the toggle is disabled.
+  const remindersOn = settings.enabled && permissionStatus !== "undetermined";
+
+  // expo-modules-core queues a second request behind the open prompt, and
+  // refusing that one too leaves the app blocked.
+  const asking = useRef(false);
+
   const handleEnableToggle = async () => {
-    if (!settings.enabled && permissionStatus !== "granted") {
+    if (!remindersOn && permissionStatus !== "granted") {
+      if (asking.current) return;
+
       // Need to request permission first
+      asking.current = true;
       const granted = await requestPermissions();
+      asking.current = false;
       if (!granted) {
+        // Refused, left unanswered or failed. Left stored as on, reminders
+        // would come back with a later grant.
+        if (settings.enabled)
+          await saveSettings({ ...settings, enabled: false });
         return;
       }
     }
 
-    const newSettings = { ...settings, enabled: !settings.enabled };
+    const newSettings = { ...settings, enabled: !remindersOn };
     await saveSettings(newSettings);
   };
 
@@ -161,9 +200,7 @@ export default function NotificationSettings() {
       <List.Section>
         <List.Accordion
           title={
-            settings.enabled
-              ? "Notifications (Enabled)"
-              : "Notifications (Disabled)"
+            remindersOn ? "Notifications (Enabled)" : "Notifications (Disabled)"
           }
           titleStyle={{ fontSize: 20 }}
         >
@@ -228,11 +265,11 @@ export default function NotificationSettings() {
               onPress={handleEnableToggle}
               disabled={permissionStatus === "denied"}
             >
-              {settings.enabled ? "Enabled" : "Disabled"}
+              {remindersOn ? "Enabled" : "Disabled"}
             </Button>
             {/* Versions before 1.5.1 could turn predictions off unasked. The
                 switch for them is in cycle mode's settings only. */}
-            {settings.enabled &&
+            {remindersOn &&
               !predictionChoice &&
               trackingMode === TRACKING_MODES.CYCLE && (
                 <Text
@@ -247,7 +284,7 @@ export default function NotificationSettings() {
                 </Text>
               )}
 
-            {settings.enabled && trackingMode === TRACKING_MODES.PREGNANCY && (
+            {remindersOn && trackingMode === TRACKING_MODES.PREGNANCY && (
               <Text
                 style={{
                   fontSize: 12,

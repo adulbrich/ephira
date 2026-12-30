@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
 import * as Notifications from "expo-notifications";
-import { Platform } from "react-native";
+import { AppState, Platform } from "react-native";
 import type { NotificationType } from "@/constants/Notifications";
+import {
+  type NotificationPermission,
+  notificationPermission,
+} from "@/services/notificationPermission";
 
 /**
  * Configure how notifications are handled when app is in foreground
@@ -30,29 +34,28 @@ export interface ScheduleNotificationConfig {
 }
 
 export const useNotifications = () => {
-  const [permissionStatus, setPermissionStatus] = useState<
-    "granted" | "denied" | "undetermined"
-  >("undetermined");
+  /** `null` until it is first read. */
+  const [permissionStatus, setPermissionStatus] =
+    useState<NotificationPermission | null>(null);
 
-  // Check permission status on mount
-  // biome-ignore lint/correctness/useExhaustiveDependencies: on mount only.
+  // Check permission status on mount, and on every return to the foreground:
+  // the user may have changed it in the system settings.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: subscribes once; the callback only sets state.
   useEffect(() => {
     checkPermissionStatus();
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") checkPermissionStatus();
+    });
+    return () => subscription.remove();
   }, []);
 
   /**
    * Check current notification permission status
    */
   const checkPermissionStatus = async () => {
-    const { status } = await Notifications.getPermissionsAsync();
     setPermissionStatus(
-      status === "granted"
-        ? "granted"
-        : status === "denied"
-          ? "denied"
-          : "undetermined",
+      notificationPermission(await Notifications.getPermissionsAsync()),
     );
-    return status;
   };
 
   /**
@@ -60,21 +63,19 @@ export const useNotifications = () => {
    */
   const requestPermissions = async (): Promise<boolean> => {
     try {
-      const { status: existingStatus } =
-        await Notifications.getPermissionsAsync();
+      let permission = notificationPermission(
+        await Notifications.getPermissionsAsync(),
+      );
 
-      let finalStatus = existingStatus;
-
-      // Only ask if permissions have not already been determined
-      if (existingStatus !== "granted") {
-        const { status } = await Notifications.requestPermissionsAsync();
-        finalStatus = status;
+      if (permission !== "granted") {
+        permission = notificationPermission(
+          await Notifications.requestPermissionsAsync(),
+        );
       }
 
-      const granted = finalStatus === "granted";
-      setPermissionStatus(granted ? "granted" : "denied");
+      setPermissionStatus(permission);
 
-      if (!granted) {
+      if (permission !== "granted") {
         console.log("Notification permissions denied");
         return false;
       }
