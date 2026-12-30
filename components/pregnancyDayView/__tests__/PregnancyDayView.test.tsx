@@ -4,6 +4,7 @@ import PregnancyDayView from "@/components/pregnancyDayView/PregnancyDayView";
 import { getPregnancyDay } from "@/db/database";
 import * as pregnancyDays from "@/db/operations/pregnancyDays";
 import { invalidateCatalogue } from "@/db/catalogue";
+import { PREGNANCY_SAVE_DELAY_MS } from "@/db/pregnancyDay";
 import { usePregnancySelectedDate } from "@/stores/pregnancy-storage";
 import { settle } from "@/__tests__/helpers/appState";
 import { resetTestDatabase } from "@/__tests__/helpers/testDatabase";
@@ -35,10 +36,12 @@ function holdNextSave() {
   return () => act(async () => release());
 }
 
-/** Waits out the 400 ms an edit rests before it is saved. */
+/** Waits out the time an edit rests before it is saved. */
 const outlastDebounce = () =>
   act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 450));
+    await new Promise((resolve) =>
+      setTimeout(resolve, PREGNANCY_SAVE_DELAY_MS + 50),
+    );
   });
 
 const setKicks = (kicks: number) =>
@@ -113,6 +116,24 @@ describe("an edit made while an earlier save is still running", () => {
     expect((await getPregnancyDay("2026-05-04"))?.kicks).toBe(2);
     expect(await getPregnancyDay("2026-05-05")).toBeFalsy();
     expect(usePregnancySelectedDate.getState().kicks).toBe(0);
+  });
+
+  it("does not hold up the next day", async () => {
+    const { release } = await openWithSaveRunning();
+
+    await act(async () =>
+      usePregnancySelectedDate.getState().setDate("2026-05-05"),
+    );
+    await settle();
+    expect(usePregnancySelectedDate.getState().kicks).toBe(0);
+    await setKicks(9);
+    await outlastDebounce();
+    await release();
+    await settle();
+
+    expect((await getPregnancyDay("2026-05-04"))?.kicks).toBe(1);
+    expect((await getPregnancyDay("2026-05-05"))?.kicks).toBe(9);
+    expect(usePregnancySelectedDate.getState().kicks).toBe(9);
   });
 
   it("is saved when the view closes", async () => {

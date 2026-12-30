@@ -251,13 +251,59 @@ describe("an edit made while a save is running", () => {
     const { saver, release } = await saverWithSaveRunning();
 
     const edited = saver.schedule(aDay({ kicks: 2 }));
-    const opening = saver.open(OTHER_DATE);
-    await jest.advanceTimersByTimeAsync(0);
+    await saver.open(OTHER_DATE);
     release();
 
-    expect(await opening).toEqual(aDay({ date: OTHER_DATE }));
     expect((await edited).status).toBe("saved");
     expect(await storedKicks()).toBe(2);
+    expect(await getPregnancyDay(OTHER_DATE)).toBeUndefined();
+  });
+
+  it("does not hold up the next day, whose edits are written too", async () => {
+    await upsertPregnancyDay(OTHER_DATE, 5, [], [], "");
+    save.mockClear();
+    const { saver, release } = await saverWithSaveRunning();
+
+    const edited = saver.schedule(aDay({ kicks: 2 }));
+    expect(await saver.open(OTHER_DATE)).toEqual(
+      aDay({ date: OTHER_DATE, kicks: 5 }),
+    );
+    const next = saver.schedule(aDay({ date: OTHER_DATE, kicks: 6 }));
+    await outlastDebounce();
+    release();
+
+    expect((await edited).status).toBe("saved");
+    expect((await next).status).toBe("saved");
+    expect(await storedKicks()).toBe(2);
+    expect(await storedKicks(OTHER_DATE)).toBe(6);
+  });
+
+  it("lets the next day's edit rest while it is written", async () => {
+    const { saver, release } = await saverWithSaveRunning();
+
+    const edited = saver.schedule(aDay({ kicks: 2 }));
+    await saver.open(OTHER_DATE);
+    saver.schedule(aDay({ date: OTHER_DATE, kicks: 6 }));
+    release();
+    await edited;
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect(writtenKicks()).toEqual([1, 2]);
+    await outlastDebounce();
+    expect(await storedKicks(OTHER_DATE)).toBe(6);
+  });
+
+  it("leaves no row for a day whose edit was undone before it closed", async () => {
+    const { saver, release, running } = await saverWithSaveRunning();
+
+    await saver.open(OTHER_DATE);
+    saver.schedule(aDay({ date: OTHER_DATE, kicks: 6 }));
+    const undone = saver.schedule(aDay({ date: OTHER_DATE }));
+    saver.close();
+    release();
+    await running;
+
+    expect((await undone).status).toBe("unchanged");
     expect(await getPregnancyDay(OTHER_DATE)).toBeUndefined();
   });
 
@@ -270,6 +316,18 @@ describe("an edit made while a save is running", () => {
 
     expect((await edited).status).toBe("saved");
     expect(await storedKicks()).toBe(2);
+  });
+
+  it("is refused once the day has closed, though that save ends later", async () => {
+    const { saver, release, running } = await saverWithSaveRunning();
+
+    saver.close();
+    release();
+    await running;
+
+    const late = saver.schedule(aDay({ kicks: 2 }));
+    await outlastDebounce();
+    expect((await late).status).toBe("not-open");
   });
 
   it("is in the day when the same one opens again", async () => {

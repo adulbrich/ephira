@@ -43,8 +43,8 @@ export type PregnancyDaySaveOutcome =
 
 export type PregnancyDaySaver = {
   /**
-   * Closes the day that was open, then loads this one once nothing is left to
-   * write. Resolves null if it was closed again meanwhile.
+   * Closes the day that was open, then loads this one. Resolves null if it was
+   * closed again meanwhile.
    */
   open(date: string): Promise<LoggedPregnancyDay | null>;
   /** Saves the open day once edits rest. Resolves with what came of this one. */
@@ -55,8 +55,16 @@ export type PregnancyDaySaver = {
 
 export const PREGNANCY_SAVE_DELAY_MS = 400;
 
+/** A day that was opened, as the database holds it. */
+type OpenedDay = { stored: LoggedPregnancyDay };
+
+type Edit = {
+  day: LoggedPregnancyDay;
+  resolve: (outcome: PregnancyDaySaveOutcome) => void;
+};
+
 /**
- * Owns when a pregnancy day is written.
+ * Owns when a day in pregnancy mode is written.
  *
  * - **Debounce.** A burst of edits collapses into one write.
  * - **One write at a time.** `upsertPregnancyDay` reads, then inserts, and the
@@ -67,27 +75,35 @@ export const PREGNANCY_SAVE_DELAY_MS = 400;
  * - **Compared when written.** What is stored can change between an edit and
  *   its turn, so a revert made during a write is written too.
  * - **Right day.** An edit is taken only for the day that is open and loaded.
+ * - **Nothing stale is read.** A day still owed a write loads after it. Any
+ *   other day loads at once.
  *
  * Cycle mode's `createLoggedDaySaver` keeps its own timing: it also drives the
  * forecast, and docs/adr/0001 keeps the modes apart.
  */
 export function createPregnancyDaySaver(): PregnancyDaySaver {
-  /** The open day as the database holds it, or null until one has loaded. */
-  let stored: LoggedPregnancyDay | null = null;
-  /** The latest edit not yet written. It is due once `timer` is null. */
-  let edit: {
-    day: LoggedPregnancyDay;
-    resolve: (outcome: PregnancyDaySaveOutcome) => void;
-  } | null = null;
+  /** Null until the day being opened has loaded. */
+  let current: OpenedDay | null = null;
+  /** Counts every open and close, so a load can tell it was overtaken. */
+  let generation = 0;
+  /** The latest edit of each day that has one not yet written. */
+  const owed = new Map<OpenedDay, Edit>();
+  /** Runs while the open day's edit rests. Any other edit owed is due. */
   let timer: ReturnType<typeof setTimeout> | null = null;
-  let writing = false;
+  let writing: OpenedDay | null = null;
   let written: Promise<void> = Promise.resolve();
-  let opens = 0;
+
+  const nextDue = () =>
+    [...owed].find(([opened]) => opened !== current || !timer);
+
+  const isOwed = (date: string) =>
+    [writing, ...owed.keys()].some((opened) => opened?.stored.date === date);
 
   const write = async (
+    opened: OpenedDay,
     day: LoggedPregnancyDay,
   ): Promise<PregnancyDaySaveOutcome> => {
-    if (stored && sameContents(day, stored)) return { status: "unchanged" };
+    if (sameContents(day, opened.stored)) return { status: "unchanged" };
     try {
       await upsertPregnancyDay(
         day.date,
@@ -99,19 +115,18 @@ export function createPregnancyDaySaver(): PregnancyDaySaver {
     } catch (error) {
       return { status: "failed", error };
     }
-    // The day can have closed while this ran.
-    if (stored?.date === day.date) stored = day;
+    opened.stored = day;
     return { status: "saved" };
   };
 
   const writeWhatIsDue = async () => {
-    writing = true;
-    while (edit && !timer) {
-      const { day, resolve } = edit;
-      edit = null;
-      resolve(await write(day));
+    for (let due = nextDue(); due; due = nextDue()) {
+      const [opened, { day, resolve }] = due;
+      owed.delete(opened);
+      writing = opened;
+      resolve(await write(opened, day));
     }
-    writing = false;
+    writing = null;
   };
 
   const flush = () => {
@@ -123,8 +138,8 @@ export function createPregnancyDaySaver(): PregnancyDaySaver {
 
   const close = () => {
     flush();
-    stored = null;
-    opens += 1;
+    current = null;
+    generation += 1;
   };
 
   return {
@@ -132,25 +147,32 @@ export function createPregnancyDaySaver(): PregnancyDaySaver {
 
     async open(date) {
       close();
-      const thisOpen = opens;
+      const thisOpen = generation;
 
-      await written;
-      const day = await loadPregnancyDay(date);
-      if (thisOpen !== opens) return null;
-      stored = day;
-      return day;
+      if (isOwed(date)) await written;
+      const stored = await loadPregnancyDay(date);
+      if (thisOpen !== generation) return null;
+      current = { stored };
+      return stored;
     },
 
     schedule(day) {
-      if (stored?.date !== day.date) {
+      const opened = current;
+      if (opened?.stored.date !== day.date) {
         return Promise.resolve({ status: "not-open" });
       }
-      edit?.resolve({ status: "superseded" });
+      owed.get(opened)?.resolve({ status: "superseded" });
       if (timer) clearTimeout(timer);
       timer = setTimeout(flush, PREGNANCY_SAVE_DELAY_MS);
       return new Promise((resolve) => {
-        edit = { day, resolve };
+        owed.set(opened, { day, resolve });
       });
     },
   };
 }
+
+/**
+ * The one saver the app uses. The lock closes the day view and opens another,
+ * and the new one must not read a day the old one is still saving.
+ */
+export const pregnancyDaySaver = createPregnancyDaySaver();

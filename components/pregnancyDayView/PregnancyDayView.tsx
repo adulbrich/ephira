@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { View, StyleSheet } from "react-native";
 import { List, Text, Divider, useTheme } from "react-native-paper";
 import { getPregnancyAppointmentsForDate } from "@/db/database";
-import { createPregnancyDaySaver } from "@/db/pregnancyDay";
+import { pregnancyDaySaver } from "@/db/pregnancyDay";
 import {
   usePregnancySelectedDate,
   usePregnancyAppointments,
@@ -14,10 +14,6 @@ import AppointmentsAccordion from "./AppointmentsAccordion";
 import CatalogueAccordion from "@/components/dayView/CatalogueAccordion";
 import NotesAccordion from "@/components/dayView/NotesAccordion";
 import Snackbar from "@/components/ui/Snackbar";
-
-// One for the app, not one per view: the lock closes this view and opens it
-// again, and the new one must not read a day the old one is still saving.
-const saver = createPregnancyDaySaver();
 
 export default function PregnancyDayView() {
   const theme = useTheme();
@@ -44,7 +40,7 @@ export default function PregnancyDayView() {
   // Opening a day saves an edit still waiting on the one before it.
   useEffect(() => {
     const open = async () => {
-      const day = await saver.open(date);
+      const day = await pregnancyDaySaver.open(date);
       if (!day) return;
       setKicks(day.kicks);
       setSymptoms(day.symptoms);
@@ -68,11 +64,10 @@ export default function PregnancyDayView() {
     setExpandedAccordion,
   ]);
 
-  // Declared after the effect that opens the day: on a change of date this one
-  // still holds the last day's contents, and the saver refuses them because it
-  // has started opening the new one.
+  // On a change of date this runs with the last day's contents under the new
+  // date. The saver takes nothing for a day that has not loaded.
   useEffect(() => {
-    saver
+    pregnancyDaySaver
       .schedule({ date, kicks, symptoms, moods, notes })
       .then(({ status }) => {
         if (status === "saved") {
@@ -85,7 +80,7 @@ export default function PregnancyDayView() {
       });
   }, [date, kicks, symptoms, moods, notes]);
 
-  useEffect(() => () => saver.close(), []);
+  useEffect(() => () => pregnancyDaySaver.close(), []);
 
   return (
     <View style={{ backgroundColor: theme.colors.background }}>
