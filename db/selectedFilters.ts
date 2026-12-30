@@ -13,9 +13,7 @@ const FLOW_FILTER = "Flow";
 
 /** One change to the selected filters, as a screen would describe it. */
 export type FilterChange =
-  | { remove: string }
-  | { add: string }
-  | { replace: string[] };
+  { remove: string } | { add: string } | { replace: string[] };
 
 /**
  * Flow first, because it is drawn on its own bar and the legend reads left to

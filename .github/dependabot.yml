@@ -18,6 +18,10 @@ updates:
   # is its own deliberate PR. The `react-native-*` pattern also holds back
   # minors for the few React Native libraries Expo does not manage, such as
   # Paper and the calendar; an SDK upgrade refreshes those too.
+  #
+  # `overrides` in package.json and docs/package.json lift packages that their
+  # parents pin to a vulnerable version. Drop each one when its parent moves
+  # past it. None of them is in the app's bundle.
   - package-ecosystem: npm
     directory: "/"
     schedule:
