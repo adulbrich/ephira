@@ -16,7 +16,8 @@ import type {
   NotSurePath,
   SetupMethod,
 } from "@/components/pregnancy/pregnancySetupTypes";
-import { addDays, startOfLocalDay } from "@/utils/dates";
+import { getToday } from "@/services/today";
+import { addDays, formatAsISODate, parseISODate } from "@/utils/dates";
 import { savePregnancyAnchor } from "@/db/pregnancyAnchor";
 import {
   anchorFromSetupAnswer,
@@ -45,6 +46,12 @@ export function usePregnancySetup({
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [weeksInput, setWeeksInput] = useState("0");
   const [daysInput, setDaysInput] = useState("0");
+  // Weeks and days say how far along someone is on the day they are given. A
+  // dialog left open overnight still holds yesterday's, and saving those as of
+  // today would move the due date by a day. Null while they are the defaults:
+  // nobody has given those until they are saved. A date and not an instant,
+  // because a midnight reads as the day before once the zone moves west.
+  const [weeksGivenOn, setWeeksGivenOn] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [setupError, setSetupError] = useState<string | null>(null);
 
@@ -58,16 +65,27 @@ export function usePregnancySetup({
    */
   const hydrateFromAnchor = useCallback(
     (anchor: { startDateIso: string | null; gestationOffsetDays: number }) => {
-      const defaults = setupDefaultsFromAnchor(anchor, startOfLocalDay());
+      const defaults = setupDefaultsFromAnchor(anchor, getToday());
 
       setDueDateInput(defaults.dueDate);
       setLastPeriodInput(defaults.lastPeriod);
       setConceptionDateInput(defaults.conceptionDate);
       setWeeksInput(String(defaults.weeks));
       setDaysInput(String(defaults.days));
+      setWeeksGivenOn(anchor.startDateIso ? formatAsISODate(getToday()) : null);
     },
     [],
   );
+
+  const changeWeeks = useCallback((weeks: string) => {
+    setWeeksInput(weeks);
+    setWeeksGivenOn(formatAsISODate(getToday()));
+  }, []);
+
+  const changeDays = useCallback((days: string) => {
+    setDaysInput(days);
+    setWeeksGivenOn(formatAsISODate(getToday()));
+  }, []);
 
   const dueDateMin = useMemo(() => addDays(today, 1), [today]);
   const dueDateMax = useMemo(
@@ -207,7 +225,12 @@ export function usePregnancySetup({
         };
       }
 
-      const anchor = anchorFromSetupAnswer(answer, today);
+      const anchor = anchorFromSetupAnswer(
+        answer,
+        answer.method === "weeksPregnant" && weeksGivenOn
+          ? parseISODate(weeksGivenOn)
+          : getToday(),
+      );
 
       await savePregnancyAnchor(anchor);
       onSaved(anchor.startDateIso, anchor.gestationOffsetDays);
@@ -223,7 +246,7 @@ export function usePregnancySetup({
     notSurePath,
     onSaved,
     setupMethod,
-    today,
+    weeksGivenOn,
     weeksInput,
   ]);
 
@@ -241,9 +264,9 @@ export function usePregnancySetup({
     showDatePicker,
     setShowDatePicker,
     weeksInput,
-    setWeeksInput,
+    setWeeksInput: changeWeeks,
     daysInput,
-    setDaysInput,
+    setDaysInput: changeDays,
     saving,
     setupError,
     dueDateMin,

@@ -14,7 +14,7 @@ import { useData } from "@/stores/calendar-storage";
 import { useFocusEffect } from "expo-router";
 import { FLOW_TAIL_COLOR, FLOW_TAIL_PERCENT } from "@/constants/Flow";
 import { flowRing } from "@/services/flowRing";
-import { startOfLocalDay } from "@/utils/dates";
+import { useToday } from "@/hooks/useToday";
 import Animated, {
   Easing,
   useAnimatedProps,
@@ -45,12 +45,11 @@ export default function FlowChart() {
   // Everything the ring draws, from the Days and a reference day. The month
   // window, the marker angle, the progress fraction and the gradient all used
   // to be computed inline here, where only an SVG could observe them.
-  const today = useMemo(() => startOfLocalDay(), []);
+  const today = useToday();
   const ring = useMemo(() => flowRing(flowData, today), [flowData, today]);
   const todayAngle = ring.markerAngle;
 
-  const triggerAnimation = () => {
-    const targetAngle = todayAngle;
+  const triggerAnimation = (targetAngle: number) => {
     const currentAngle = position.value;
 
     let newAngle = targetAngle;
@@ -100,10 +99,11 @@ export default function FlowChart() {
         positionRef.current.value = initialPosition.current;
       })();
 
-      setTimeout(() => {
-        triggerAnimationRef.current();
+      const timer = setTimeout(() => {
+        triggerAnimationRef.current(todayAngle);
       }, 10);
-    }, []),
+      return () => clearTimeout(timer);
+    }, [todayAngle]),
   );
 
   // ===== Gradient + Progress Logic =====

@@ -21,14 +21,15 @@ export async function getActiveBirthControlType(): Promise<string | null> {
   return null;
 }
 
-// check if birth control was already logged today, return its name or null
-export async function getTodaysBirthControlName(): Promise<string | null> {
-  const date = todayISO();
-  const day = await getDay(date);
+// check if birth control was already logged on a day, return its name or null
+export async function getBirthControlNameLoggedOn(
+  date: Date,
+): Promise<string | null> {
+  const day = await getDay(formatAsISODate(date));
   if (!day?.id) return null;
 
-  const todaysEntries = await getMedicationEntriesForDay(day.id);
-  if (!todaysEntries?.length) return null;
+  const entries = await getMedicationEntriesForDay(day.id);
+  if (!entries?.length) return null;
 
   const type = await getActiveBirthControlType();
   if (!type) return null;
@@ -36,7 +37,7 @@ export async function getTodaysBirthControlName(): Promise<string | null> {
   const med = await getMedication(type);
   if (!med?.id) return null;
 
-  const logged = todaysEntries.some((e) => e.medication_id === med.id);
+  const logged = entries.some((e) => e.medication_id === med.id);
   return logged ? type : null;
 }
 

@@ -16,6 +16,7 @@ import {
   useDatabaseChangeNotifier,
 } from "@/stores/calendar-storage";
 import { refreshPredictions } from "@/services/cyclePredictions";
+import { useToday } from "@/hooks/useToday";
 import { startOfLocalDay } from "@/utils/dates";
 import { useState, useEffect } from "react";
 import {
@@ -37,6 +38,7 @@ export default function CyclePredictions() {
   const { setSelectedFilters, selectedFilters } = useCalendarFilters();
   const { databaseChange } = useDatabaseChangeNotifier();
   const { data: flowDays } = useData();
+  const today = useToday();
 
   const [dataStatus, setDataStatus] = useState<PredictionAvailability>({
     cycleCount: 0,
@@ -93,9 +95,9 @@ export default function CyclePredictions() {
     };
   }, [databaseChange, flowDays]);
 
-  // Keep the forecast in step with the data while predictions are on. It
-  // re-runs when availability changes; refreshPredictions empties the forecast
-  // when there is too little data.
+  // Keep the forecast in step with the data and the day while predictions are
+  // on. It re-runs when availability changes; refreshPredictions empties the
+  // forecast when there is too little data.
   useEffect(() => {
     if (!predictionChoice) {
       setPredictedCycle([]);
@@ -103,7 +105,7 @@ export default function CyclePredictions() {
     }
 
     let stale = false;
-    refreshPredictions(startOfLocalDay())
+    refreshPredictions(today)
       .then((predictions) => {
         if (!stale) setPredictedCycle(predictions);
       })
@@ -115,7 +117,7 @@ export default function CyclePredictions() {
     return () => {
       stale = true;
     };
-  }, [predictionChoice, dataStatus.hasEnough, setPredictedCycle]);
+  }, [predictionChoice, dataStatus.hasEnough, today, setPredictedCycle]);
 
   const handleOptionChange = async () => {
     const result = await applyPredictionChoice({

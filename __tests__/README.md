@@ -57,6 +57,11 @@ the zone took before relying on it
 code in another zone without writing a suite, see the boundaries runner in
 `.claude/skills/correctness-review/`.
 
+To take a screen past midnight, `helpers/appState.ts` has `setClock(now)`, which
+fakes the clock and leaves the timers real, and `recordAppState()`, whose
+`leaveUntil(date)` goes to the background and comes back then
+(`components/cycle/__tests__/newDay.test.tsx` is the example).
+
 ## Rendering components
 
 When a component's behaviour lives in its effects, render it with

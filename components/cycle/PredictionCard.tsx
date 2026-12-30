@@ -1,6 +1,7 @@
 import { View, StyleSheet } from "react-native";
 import { Card, Text, useTheme, type MD3Theme } from "react-native-paper";
 import type { PredictedDate } from "@/constants/Interfaces";
+import { useToday } from "@/hooks/useToday";
 import { addDays, formatAsISODate, startOfLocalDay } from "@/utils/dates";
 
 /**
@@ -41,7 +42,7 @@ function MiniCalendar({
   predictedDates: PredictedDate[];
   theme: MD3Theme;
 }) {
-  const days = upcomingWeek(new Date());
+  const days = upcomingWeek(useToday());
   const todayStr = days[0].dateStr;
 
   const predictedSet = new Set(predictedDates.map((p) => p.date));

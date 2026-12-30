@@ -8,7 +8,7 @@ import { useLoggedDaysLive } from "@/hooks/useLoggedDaysLive";
 import { useCatalogue } from "@/hooks/useCatalogue";
 import { cycleMarkedDates } from "@/services/cycleMarkedDates";
 import { refreshPredictions } from "@/services/cyclePredictions";
-import { startOfLocalDay } from "@/utils/dates";
+import { useToday } from "@/hooks/useToday";
 import { PREDICTION_FILTER } from "@/db/selectedFilters";
 
 /**
@@ -27,7 +27,7 @@ export function useMarkedDates(calendarFilters?: string[]) {
   const { predictionChoice } = usePredictionChoice();
   // refreshPredictions is a plain function, so there is no changing callback
   // identity to hold in a ref the way the hook it replaced needed.
-  const referenceDay = useMemo(() => startOfLocalDay(), []);
+  const referenceDay = useToday();
 
   const filters = useMemo(() => calendarFilters ?? [], [calendarFilters]);
   const wantsPredictions =
@@ -37,7 +37,8 @@ export function useMarkedDates(calendarFilters?: string[]) {
 
   // Forecasting is the one part of this that writes: refreshPredictions
   // reconciles prediction_snapshots and reschedules notifications. It runs when
-  // the logged Days change, or when the choice to show Predictions does.
+  // the logged Days change, when the choice to show Predictions does, or when a
+  // new day begins.
   //
   // The Selected Date is deliberately not a dependency. It used to be, and
   // nothing in the effect read it, so every day tap fired a snapshot write and

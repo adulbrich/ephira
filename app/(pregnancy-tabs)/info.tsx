@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useFocusEffect } from "expo-router";
 import { ThemedView } from "@/components/ThemedView";
 import FadeInView from "@/components/animations/FadeInView";
@@ -16,9 +16,12 @@ import {
   getPregnancyWeekContent,
   getTrimesterLabel,
 } from "@/constants/Pregnancy";
-import { startOfLocalDay } from "@/utils/dates";
+import { useToday } from "@/hooks/useToday";
 import { gestationalAge } from "@/utils/pregnancyDates";
-import { loadPregnancyAnchor } from "@/db/pregnancyAnchor";
+import {
+  loadPregnancyAnchor,
+  type StoredPregnancyAnchor,
+} from "@/db/pregnancyAnchor";
 
 // The idea here is that this tab will eventually be up to date with whatever week the user is at
 // Placeholder is week 5, but by the end of pregnancy tracking implementation, this tab *should* be providing information accurate
@@ -183,36 +186,33 @@ function SourcesCard() {
 
 export default function PregnancyInfo() {
   const theme = useTheme();
-  const [currentWeek, setCurrentWeek] = useState<number | null>(null);
+  const today = useToday();
+  const [anchor, setAnchor] = useState<StoredPregnancyAnchor | null>(null);
 
-  const loadPregnancyWeek = useCallback(async () => {
+  const loadAnchor = useCallback(async () => {
     // One reading of the stored anchor, validated. This used to be
     // Number(value ?? DEFAULT), which accepts anything the row is not missing:
     // a stored "" read as 0 and "abc" as NaN, and both reached gestationalAge.
-    const anchor = await loadPregnancyAnchor();
-
-    if (!anchor.startDateIso) {
-      setCurrentWeek(null);
-      return;
-    }
-
-    const age = gestationalAge(
-      anchor.startDateIso,
-      anchor.gestationOffsetDays,
-      startOfLocalDay(),
-    );
-
-    setCurrentWeek(age.weekNumber);
+    setAnchor(await loadPregnancyAnchor());
   }, []);
 
   useEffect(() => {
-    loadPregnancyWeek();
-  }, [loadPregnancyWeek]);
+    loadAnchor();
+  }, [loadAnchor]);
 
   useFocusEffect(
     useCallback(() => {
-      loadPregnancyWeek();
-    }, [loadPregnancyWeek]),
+      loadAnchor();
+    }, [loadAnchor]),
+  );
+
+  const currentWeek = useMemo(
+    () =>
+      anchor?.startDateIso
+        ? gestationalAge(anchor.startDateIso, anchor.gestationOffsetDays, today)
+            .weekNumber
+        : null,
+    [anchor, today],
   );
 
   const selectedWeek =

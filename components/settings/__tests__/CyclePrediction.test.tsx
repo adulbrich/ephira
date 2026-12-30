@@ -22,6 +22,7 @@ import {
   usePredictionChoice,
 } from "@/stores/calendar-storage";
 import { addDays, formatAsISODate, startOfLocalDay } from "@/utils/dates";
+import { recordAppState, setClock } from "@/__tests__/helpers/appState";
 import { resetTestDatabase } from "@/__tests__/helpers/testDatabase";
 
 jest.mock("@/db/operations/setup", () =>
@@ -92,4 +93,25 @@ it("counts the Cycles again when a saved Day changes the flow Days", async () =>
   });
 
   await screen.findByText("Great! You have 2 complete cycles logged.");
+});
+
+it("forecasts again on a new day, with no other screen open", async () => {
+  // A tapped reminder opens the calendar, so Home may never have mounted.
+  const app = recordAppState();
+  const evening = new Date(2026, 4, 4, 21, 0);
+  setClock(evening);
+  await logTwoCycles();
+  await render(<CyclePredictions />, { wrapper: PaperProvider });
+  await waitFor(() =>
+    expect(usePredictedCycle.getState().predictedCycle).not.toEqual([]),
+  );
+  await act(async () => usePredictedCycle.getState().setPredictedCycle([]));
+
+  await app.leaveUntil(new Date(2026, 4, 5, 8, 0));
+
+  await waitFor(() =>
+    expect(usePredictedCycle.getState().predictedCycle).not.toEqual([]),
+  );
+  jest.useRealTimers();
+  jest.restoreAllMocks();
 });
