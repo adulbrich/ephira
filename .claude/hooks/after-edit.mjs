@@ -43,11 +43,10 @@ if (prose?.isCheckedPath(path)) {
 
 const biome = `${root}/node_modules/.bin/biome`;
 if (existsSync(biome)) {
-  const result = spawnSync(
-    biome,
-    ["check", "--error-on-warnings", "--no-errors-on-unmatched", path],
-    { cwd: root, encoding: "utf8" },
-  );
+  const result = spawnSync(biome, ["check", "--no-errors-on-unmatched", path], {
+    cwd: root,
+    encoding: "utf8",
+  });
   if (result.status !== 0) {
     problems.push(
       `Biome reports on ${path} (\`npm run format\` applies the safe fixes):\n${result.stdout}${result.stderr}`,

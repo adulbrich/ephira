@@ -47,6 +47,7 @@ function lint(file: string, code: string) {
 it.each([
   ["a module", REQUIRE, 'export const a = require("./dates");\n'],
   ["a typed module", REQUIRE, 'export const a = require<string>("./b");\n'],
+  ["an assignment", REQUIRE, 'import a = require("./b");\nexport { a };\n'],
   ["a built path", REQUIRE, `export const a = require(\`./\${1}.png\`);\n`],
   ["a joined path", REQUIRE, 'export const a = require("./a" + ".png");\n'],
   ["a computed name", ENV, "export const a = (k: string) => process.env[k];\n"],

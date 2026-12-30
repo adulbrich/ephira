@@ -51,8 +51,9 @@
     "enabled": true,
     "domains": { "react": "recommended" },
     "rules": {
-      // Some of these only warn. `--error-on-warnings` makes CI, the hook and
-      // `npm run lint` fail on them.
+      // Some of these only warn. `--error-on-warnings` makes CI, the commit hook
+      // and `npm run lint` fail on them. The edit hook leaves it out: an import
+      // is unused until the edit that uses it.
       "preset": "recommended",
       "complexity": { "noUselessConstructor": "error" },
       // Rules here without a reason of their own came from the Expo ESLint
@@ -106,8 +107,8 @@
       }
     }
   },
-  // `tsc` checks imports in TypeScript. Nothing else does in the scripts, and on
-  // TypeScript this rule misses names React does export, such as Fragment.
+  // JavaScript only. `tsc` checks imports in TypeScript, where this rule wrongly
+  // reports names React does export, such as Fragment.
   "overrides": [
     {
       "includes": ["**/*.js", "**/*.mjs"],
