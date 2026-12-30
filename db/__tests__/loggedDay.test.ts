@@ -7,6 +7,8 @@ import {
   loggedDayChanged,
   medicationsExcludingBirthControl,
   saveLoggedDay,
+  withBirthControl,
+  withMedications,
   type LoggedDay,
 } from "@/db/loggedDay";
 import { getDay } from "@/db/operations/days";
@@ -277,6 +279,78 @@ describe("birth control lives among the medications", () => {
 
     expect(birthControlIn(day)).toBeNull();
     expect(medicationsExcludingBirthControl(day)).toEqual(["Ibuprofen"]);
+  });
+
+  const twoMethods = () =>
+    aDay({
+      medications: [
+        { name: "Pill", timeTaken: "08:00" },
+        { name: "Ibuprofen" },
+        { name: "Patch", notes: "left arm" },
+      ],
+    });
+
+  it("reads the method logged last when a day holds two", () => {
+    expect(birthControlIn(twoMethods())?.name).toBe("Patch");
+  });
+
+  it("still reads the method logged last after a reload", async () => {
+    await saveLoggedDay(twoMethods(), CHECKED_ON);
+    await saveLoggedDay(
+      withBirthControl(await loadLoggedDay(DATE), { name: "Ring" }),
+      CHECKED_ON,
+    );
+
+    expect(birthControlIn(await loadLoggedDay(DATE))?.name).toBe("Ring");
+  });
+
+  it("keeps every birth control entry when the medications change", () => {
+    expect(withMedications(twoMethods(), ["Aspirin"]).medications).toEqual([
+      { name: "Aspirin" },
+      { name: "Pill", timeTaken: "08:00" },
+      { name: "Patch", notes: "left arm" },
+    ]);
+  });
+
+  it("removes only the method shown when it is cleared", () => {
+    expect(withBirthControl(twoMethods(), null).medications).toEqual([
+      { name: "Pill", timeTaken: "08:00" },
+      { name: "Ibuprofen" },
+    ]);
+  });
+
+  it("keeps the detail already logged for the method it changes to", () => {
+    const changed = withBirthControl(twoMethods(), {
+      name: "Pill",
+      notes: "left arm",
+    });
+
+    expect(changed.medications).toEqual([
+      { name: "Ibuprofen" },
+      { name: "Pill", timeTaken: "08:00" },
+    ]);
+  });
+
+  it("keeps an edit when the day holds the same method twice", () => {
+    // No unique index stops two entries for one Medication on a Day.
+    const day = aDay({ medications: [{ name: "Pill" }, { name: "Pill" }] });
+
+    expect(
+      withBirthControl(day, { name: "Pill", notes: "late" }).medications,
+    ).toEqual([{ name: "Pill", notes: "late" }]);
+  });
+
+  it("updates the detail of the method shown", () => {
+    const changed = withBirthControl(twoMethods(), {
+      name: "Patch",
+      notes: "right arm",
+    });
+
+    expect(changed.medications).toEqual([
+      { name: "Pill", timeTaken: "08:00" },
+      { name: "Ibuprofen" },
+      { name: "Patch", notes: "right arm" },
+    ]);
   });
 });
 
