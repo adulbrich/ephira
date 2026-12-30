@@ -61,6 +61,9 @@ it.each([
 
   expect(await screen.findByText("10 weeks, 3 days")).toBeOnTheScreen();
   expect(screen.getByText("Due Date: July 25")).toBeOnTheScreen();
+  // Not "until week 40": the ring counts weeks from 1, so it reads "Week 40" a
+  // week before this gets to 0.
+  expect(screen.getByText("207 days until 40 weeks.")).toBeOnTheScreen();
   // The ring counts weeks from 1.
   expect(screen.getByText("Week 11")).toBeOnTheScreen();
 

@@ -147,7 +147,7 @@ export default function PregnancyHome() {
                   ]}
                 >
                   {age
-                    ? `${age.dueDaysRemaining} days until week ${PREGNANCY_WEEKS}.`
+                    ? `${age.dueDaysRemaining} days until ${PREGNANCY_WEEKS} weeks.`
                     : "Set up your pregnancy details to see progress."}
                 </Text>
 
