@@ -70,7 +70,7 @@ it("clears the reminders and the forecast on entering pregnancy mode", async () 
   expect(mockClearNotifications).toHaveBeenCalledTimes(1);
 });
 
-it("drops the forecast even when the refresh fails", async () => {
+it("drops the forecast and the reminders even when the refresh fails", async () => {
   const read = jest
     .spyOn(settings, "getSetting")
     .mockRejectedValueOnce(new Error("disk I/O error"));
@@ -81,6 +81,7 @@ it("drops the forecast even when the refresh fails", async () => {
   await waitFor(() =>
     expect(usePredictedCycle.getState().predictedCycle).toEqual([]),
   );
+  expect(mockClearNotifications).toHaveBeenCalledTimes(1);
   expect(logged).toHaveBeenCalledWith("Could not refresh the forecast");
   read.mockRestore();
   logged.mockRestore();
