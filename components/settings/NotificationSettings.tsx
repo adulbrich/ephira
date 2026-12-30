@@ -16,7 +16,12 @@ import {
   DEFAULT_NOTIFICATION_SETTINGS,
 } from "@/constants/Notifications";
 import { NotificationService } from "@/services/notificationService";
-import { usePredictedCycle } from "@/stores/calendar-storage";
+import { TRACKING_MODES } from "@/constants/Settings";
+import {
+  usePredictedCycle,
+  usePredictionChoice,
+  useTrackingMode,
+} from "@/stores/calendar-storage";
 import DateTimePicker, {
   type DateTimePickerEvent,
 } from "@react-native-community/datetimepicker";
@@ -32,6 +37,8 @@ export default function NotificationSettings() {
   } = useNotifications();
 
   const { predictedCycle } = usePredictedCycle();
+  const { predictionChoice } = usePredictionChoice();
+  const { trackingMode } = useTrackingMode();
   const [settings, setSettings] = useState<NotificationSettingsType>(
     DEFAULT_NOTIFICATION_SETTINGS,
   );
@@ -46,10 +53,10 @@ export default function NotificationSettings() {
   }, []);
 
   // Update scheduled notification count when settings change
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reacts to the setting changing, not to the callback's identity
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reacts to the settings changing, not to the callback's identity
   useEffect(() => {
     updateScheduledCount();
-  }, [settings.enabled]);
+  }, [settings.enabled, predictionChoice]);
 
   const loadSettings = async () => {
     try {
@@ -223,6 +230,22 @@ export default function NotificationSettings() {
             >
               {settings.enabled ? "Enabled" : "Disabled"}
             </Button>
+            {/* Versions before 1.5.1 could turn predictions off unasked. The
+                switch for them is in cycle mode's settings only. */}
+            {settings.enabled &&
+              !predictionChoice &&
+              trackingMode === TRACKING_MODES.CYCLE && (
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontStyle: "italic",
+                    color: theme.colors.error,
+                  }}
+                >
+                  Cycle Predictions is off, so no reminders are scheduled. Turn
+                  it on above to get them.
+                </Text>
+              )}
 
             {settings.enabled && permissionStatus === "granted" && (
               <>

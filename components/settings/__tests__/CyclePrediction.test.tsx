@@ -29,6 +29,7 @@ jest.mock("@/db/operations/setup", () =>
 jest.mock("@/services/notificationService", () => ({
   NotificationService: {
     scheduleAllPredictionNotifications: jest.fn(),
+    clearAllPredictionNotifications: jest.fn(),
   },
 }));
 

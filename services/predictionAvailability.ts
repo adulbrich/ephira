@@ -58,8 +58,9 @@ export function predictionAvailability(
 }
 
 /**
- * Apply the user's choice: the durable preference, the filter list and the
- * forecast move together.
+ * Apply the user's choice: the durable preference, the filter list, the
+ * forecast and its reminders move together. Turning it off refreshes too,
+ * since that is what clears the reminders already scheduled.
  *
  * Only the user writes the choice. Data never does: too few complete Cycles
  * makes the forecast empty (see `refreshPredictions`), it does not turn the
@@ -85,7 +86,7 @@ export async function applyPredictionChoice({
     choice ? { add: PREDICTION_FILTER } : { remove: PREDICTION_FILTER },
   );
 
-  const predictions = choice ? await refreshPredictions(referenceDay) : [];
+  const predictions = await refreshPredictions(referenceDay);
 
   return { choice, filters: nextFilters, predictions };
 }

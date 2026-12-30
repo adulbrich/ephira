@@ -1,5 +1,6 @@
 import { loadFlowDays } from "@/db/flowDays";
 import { savePredictions } from "@/db/operations/predictionSnapshots";
+import { readCyclePredictionChoice } from "@/db/preferences";
 import type { PredictedDate } from "@/constants/Interfaces";
 import {
   generatePredictions,
@@ -23,11 +24,13 @@ const enqueue = createTaskQueue();
  * for the prediction and the date the resulting snapshots are stamped with,
  * which keeps those two from disagreeing across a timezone boundary.
  *
- * Availability gates it: with fewer complete Cycles than prediction needs it
- * forecasts nothing, whatever the user chose. Every screen gets its forecast
- * here, so this is the one place that gate has to hold.
+ * Two things gate it, and every screen gets its forecast here, so this is the
+ * one place they have to hold. With Predictions turned off it forecasts
+ * nothing, clears the reminders and leaves the snapshots alone: those already
+ * made still measure accuracy. With fewer complete Cycles than prediction
+ * needs it forecasts nothing, whatever the user chose.
  *
- * An empty forecast is reconciled like any other: today's unmeasured
+ * That second empty forecast is reconciled like any other: today's unmeasured
  * snapshots are retracted and the reminders scheduled from an earlier
  * forecast are cleared. Returning early instead left both behind when the
  * data stopped supporting them.
@@ -46,6 +49,13 @@ export function refreshPredictions(
 }
 
 async function refresh(referenceDay: Date): Promise<PredictedDate[]> {
+  if (!(await readCyclePredictionChoice())) {
+    // Not an empty schedule, which would leave them when the permission or the
+    // reminder settings stand in the way.
+    await NotificationService.clearAllPredictionNotifications();
+    return [];
+  }
+
   const flowDays = await loadFlowDays();
 
   const predictions = hasEnoughCyclesForPrediction(flowDays)
