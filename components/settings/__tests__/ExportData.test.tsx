@@ -8,11 +8,11 @@ jest.mock("@/db/operations/setup", () =>
 
 describe("Export Data", () => {
   it.each(["CSV", "PDF", "JSON"])(
-    "says under %s that pregnancy data goes into the file",
+    "says under %s that intercourse and pregnancy data go into the file",
     async (format) => {
-      // An export made in cycle mode carries pregnancy days and appointments
-      // too, which cycle mode never shows. The user picks where the file goes,
-      // so the modal says what is in it before they do.
+      // An export made in cycle mode carries pregnancy data too, which cycle
+      // mode never shows, and every export carries intercourse. The user picks
+      // where the file goes, so the modal says what is in it before they do.
       await render(
         <PaperProvider>
           <ExportData />
@@ -23,7 +23,7 @@ describe("Export Data", () => {
 
       expect(
         screen.getByText(
-          /also includes any pregnancy days and appointments, whichever tracking mode is on\.$/,
+          /also includes any intercourse you logged and any pregnancy dates, days and appointments, whichever tracking mode is on\.$/,
         ),
       ).toBeTruthy();
     },

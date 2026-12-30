@@ -25,11 +25,11 @@ const exportDescriptions: Record<string, string> = {
   json: "JSON (JavaScript Object Notation) files are easier to read than CSV files and still editable in a text editor. This format is ideal for developers or users who want to work with the data programmatically. The file size is larger than the CSV option.",
 };
 
-// Said under every format. An export made in cycle mode carries pregnancy data
-// too, and the file goes wherever the user shares it, so they should know
-// before they choose where.
+// Said under every format. An export carries intercourse, and one made in cycle
+// mode carries pregnancy data too. The file goes wherever the user shares it, so
+// they should know before they choose where.
 const exportContents =
-  "Each format also includes any pregnancy days and appointments, whichever tracking mode is on.";
+  "Each format also includes any intercourse you logged and any pregnancy dates, days and appointments, whichever tracking mode is on.";
 
 async function exportCsvOrJson(data: string, fileType: "csv" | "json") {
   const mimeType = fileType === "csv" ? "text/csv" : "application/json";
