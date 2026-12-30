@@ -1,7 +1,10 @@
-import { render, waitFor } from "@testing-library/react-native";
+import { act, render, waitFor } from "@testing-library/react-native";
 import { router } from "expo-router";
+import { PaperProvider } from "react-native-paper";
 import PregnancyTabLayout from "@/app/(pregnancy-tabs)/_layout";
+import HomeScreen from "@/app/(tabs)/index";
 import Index from "@/app/index";
+import { switchTrackingMode } from "@/components/settings/TrackingModeSettings";
 import { SettingsKeys, TRACKING_MODES } from "@/constants/Settings";
 import * as settings from "@/db/operations/settings";
 import { usePredictedCycle } from "@/stores/calendar-storage";
@@ -12,6 +15,8 @@ jest.mock("@/db/operations/setup", () =>
 );
 jest.mock("expo-router", () => ({
   router: { replace: jest.fn() },
+  useRouter: () => ({ push: jest.fn() }),
+  useFocusEffect: jest.fn(),
   Tabs: Object.assign(() => null, { Screen: () => null }),
 }));
 jest.mock("@/assets/src/onboarding/onboarding-storage", () => ({
@@ -21,16 +26,30 @@ jest.mock("@/services/notificationRouting", () => ({
   takeLaunchNotificationRoute: () => "/(tabs)/calendar",
 }));
 
+// Reanimated needs its native worklets runtime, which Jest does not have.
+jest.mock(
+  "@/components/animations/FadeInView",
+  () => jest.requireActual("react-native").View,
+);
+
+jest.mock("@/components/FlowChart", () => () => null);
+jest.mock("@/assets/src/tour/TourAnchor", () => ({
+  TourAnchor: jest.requireActual("react-native").View,
+}));
+
 const mockClearNotifications = jest.fn();
+const mockScheduleNotifications = jest.fn();
 jest.mock("@/services/notificationService", () => ({
   NotificationService: {
     clearAllPredictionNotifications: () => mockClearNotifications(),
+    scheduleAllPredictionNotifications: () => mockScheduleNotifications(),
   },
 }));
 
 beforeEach(async () => {
   resetTestDatabase();
   mockClearNotifications.mockReset();
+  mockScheduleNotifications.mockReset();
   jest.mocked(router.replace).mockReset();
   // The forecast cycle mode left. Settings schedules reminders from it.
   usePredictedCycle
@@ -65,6 +84,18 @@ it("drops the forecast even when the refresh fails", async () => {
   expect(logged).toHaveBeenCalledWith("Could not refresh the forecast");
   read.mockRestore();
   logged.mockRestore();
+});
+
+it("has cycle tabs that are already open forecast again on switching back", async () => {
+  // The walkthrough replay opens them in pregnancy mode. The switch then lands
+  // on the same tabs, which do not mount again.
+  await render(<HomeScreen />, { wrapper: PaperProvider });
+  await waitFor(() => expect(mockClearNotifications).toHaveBeenCalled());
+  expect(mockScheduleNotifications).not.toHaveBeenCalled();
+
+  await act(() => switchTrackingMode(TRACKING_MODES.CYCLE));
+
+  await waitFor(() => expect(mockScheduleNotifications).toHaveBeenCalled());
 });
 
 describe("launching from a tapped period reminder", () => {
