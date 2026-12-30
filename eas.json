@@ -23,7 +23,8 @@
     "production": {
       "autoIncrement": true,
       "ios": {
-        "distribution": "store"
+        "distribution": "store",
+        "image": "macos-tahoe-26.6-xcode-27.2"
       },
       "android": {
         "gradleCommand": ":app:bundleRelease"
