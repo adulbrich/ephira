@@ -1,8 +1,7 @@
-import { useEffect, useState } from "react";
 import { Alert } from "react-native";
 import { List, Text, useTheme } from "react-native-paper";
 import { router } from "expo-router";
-import { getSetting, updateSetting } from "@/db/database";
+import { updateSetting } from "@/db/database";
 import {
   SettingsKeys,
   TRACKING_MODES,
@@ -30,20 +29,13 @@ export async function switchTrackingMode(mode: TrackingModeType) {
 
 export default function TrackingModeSettings() {
   const theme = useTheme();
-  const { setTrackingMode } = useTrackingMode();
-  const [localMode, setLocalMode] = useState<string>(TRACKING_MODES.CYCLE);
-
-  useEffect(() => {
-    getSetting(SettingsKeys.trackingMode).then((s) => {
-      const mode = s?.value ?? TRACKING_MODES.CYCLE;
-      setLocalMode(mode);
-      setTrackingMode(mode);
-    });
-  }, [setTrackingMode]);
+  // From the store, which `switchTrackingMode` updates: this screen can stay
+  // open through a switch.
+  const { trackingMode } = useTrackingMode();
 
   const handleSwitch = () => {
     const targetMode =
-      localMode === TRACKING_MODES.CYCLE
+      trackingMode === TRACKING_MODES.CYCLE
         ? TRACKING_MODES.PREGNANCY
         : TRACKING_MODES.CYCLE;
 
@@ -67,12 +59,12 @@ export default function TrackingModeSettings() {
   };
 
   const currentLabel =
-    localMode === TRACKING_MODES.PREGNANCY
+    trackingMode === TRACKING_MODES.PREGNANCY
       ? "Pregnancy Tracking"
       : "Cycle Tracking";
 
   const switchLabel =
-    localMode === TRACKING_MODES.PREGNANCY
+    trackingMode === TRACKING_MODES.PREGNANCY
       ? "Switch to Cycle Tracking"
       : "Switch to Pregnancy Tracking";
 
@@ -91,7 +83,7 @@ export default function TrackingModeSettings() {
             <List.Icon
               {...props}
               icon={
-                localMode === TRACKING_MODES.PREGNANCY
+                trackingMode === TRACKING_MODES.PREGNANCY
                   ? "calendar-heart"
                   : "baby-carriage"
               }
