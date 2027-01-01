@@ -94,14 +94,14 @@ We follow the **Feature Branch Workflow**.
 1.  **Create a Branch:**
     - Format: `type/feature-name`
     - Example: `feat/pregnancy-mode-ui` or `fix/calendar-bug`
-    - `type` is one of the commit types below. GitHub refuses a push that
-      creates any other branch (Dependabot's aside), so rename a generated
-      name such as `claude/...` before the first push:
-      `git branch -m type/feature-name`.
-    - `feature-name` has no slash, and GitHub's Revert button cannot create its
-      `revert-...` branch: revert locally on a `fix/` branch instead.
-    - Name it right before opening the PR: renaming a PR's head branch
-      deletes the old ref, and GitHub closes the PR.
+    - `type` is one of the commit types below, and `feature-name` has no slash.
+      GitHub refuses a push to this repository that creates any other branch
+      (`dependabot/` names aside), so rename a generated name such as
+      `claude/...` before the first push: `git branch -m type/feature-name`.
+    - GitHub's Revert button cannot create its `revert-...` branch: revert
+      locally on a `fix/` branch instead.
+    - Do not rename a branch that has an open PR: that deletes the old ref, and
+      GitHub closes the PR.
 2.  **Commit Often:**
     - [Conventional Commits](https://www.conventionalcommits.org/) with a
       lowercase imperative subject: `fix(calendar): keep the open Section on close`.
@@ -121,8 +121,8 @@ We follow the **Feature Branch Workflow**.
 
 ### The review loop
 
-The ruleset requires no approving review while the project has one maintainer,
-and green CI is not a review, so this loop is the review. A teammate's review is
+The `main` ruleset requires no approving review while the project has one
+maintainer, and green CI is not a review, so this loop is the review. A teammate's review is
 welcome on top of it, never instead of it.
 
 Every PR runs three reviews against `origin/main`:
@@ -159,9 +159,9 @@ first column stops you locally; the last stops the merge.
 | No session link, emdash or emoji in PR, issue, review, comment or release text | (never sees it) | `guard-gh` refuses the command, body files included; it warns on a file it cannot read | `pr-text`, the PR title and body |
 | A UI change carries a screenshot, or a reason | | `guard-gh` warns | `pr-text` |
 | The PR body records the review loop's pass counts and last commit | | `guard-gh` warns | `pr-text` (the record, not the reviews) |
-| Stage by name; never commit on `main` | `pre-commit` branch check | `guard-git` | the ruleset refuses a push to `main` |
-| A new branch is named `type/feature-name` | | | the `Branch names` ruleset refuses to create any other |
-| No force push at `main`, `reset --hard`, `clean -f`, `branch -D` | | `guard-git` | the ruleset refuses a force push |
+| Stage by name; never commit on `main` | `pre-commit` branch check | `guard-git` | the `main` ruleset refuses a push to `main` |
+| A new branch is named `type/feature-name` | | | the `Branch names` ruleset refuses to create any other here, `dependabot/` names aside |
+| No force push at `main`, `reset --hard`, `clean -f`, `branch -D` | | `guard-git` | the `main` ruleset refuses a force push |
 | Generated files, signing material and shipped migrations stay untouched | | `guard-edits` | |
 | No branch rename through the API (it closes the PR the branch heads) | | `guard-gh` | |
 | A migration's journal entry, `.sql` file, import and snapshot agree | `pre-commit`, when `drizzle/` is staged | | `Checks` |
