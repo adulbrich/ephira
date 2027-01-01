@@ -94,6 +94,12 @@ We follow the **Feature Branch Workflow**.
 1.  **Create a Branch:**
     - Format: `type/feature-name`
     - Example: `feat/pregnancy-mode-ui` or `fix/calendar-bug`
+    - `type` is one of the commit types below. GitHub refuses a push that
+      creates any other branch (Dependabot's aside), so rename a generated
+      name such as `claude/...` before the first push:
+      `git branch -m type/feature-name`.
+    - `feature-name` has no slash, and GitHub's Revert button cannot create its
+      `revert-...` branch: revert locally on a `fix/` branch instead.
     - Name it right before opening the PR: renaming a PR's head branch
       deletes the old ref, and GitHub closes the PR.
 2.  **Commit Often:**
@@ -154,6 +160,7 @@ first column stops you locally; the last stops the merge.
 | A UI change carries a screenshot, or a reason | | `guard-gh` warns | `pr-text` |
 | The PR body records the review loop's pass counts and last commit | | `guard-gh` warns | `pr-text` (the record, not the reviews) |
 | Stage by name; never commit on `main` | `pre-commit` branch check | `guard-git` | the ruleset refuses a push to `main` |
+| A new branch is named `type/feature-name` | | | the `Branch names` ruleset refuses to create any other |
 | No force push at `main`, `reset --hard`, `clean -f`, `branch -D` | | `guard-git` | the ruleset refuses a force push |
 | Generated files, signing material and shipped migrations stay untouched | | `guard-edits` | |
 | No branch rename through the API (it closes the PR the branch heads) | | `guard-gh` | |
