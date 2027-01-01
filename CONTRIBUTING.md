@@ -116,7 +116,10 @@ We follow the **Feature Branch Workflow**.
       theme carries a screenshot or video of the change on a simulator, an
       emulator or a device (iOS and Android when the change is
       platform-specific), or the line `Screenshots: none, because <reason>`.
-4.  **Code Review:** the review loop below, then merge with a merge commit.
+4.  **Code Review:** the review loop below, then squash and merge, the only
+    method GitHub allows here. The PR title becomes the commit subject on
+    `main` and the PR body its message, so write the title as a Conventional
+    Commits subject; `pr-text` does not check that format.
     The branch is deleted on merge.
 
 ### The review loop
