@@ -1,8 +1,8 @@
 # A squash merge makes the pull request title the commit subject on main and
-# the body its message, so both get the checks a commit gets: the prose rule,
-# no claude.ai/code/session link, and a Conventional Commits subject. Every
-# body records the review loop, and one that touches a UI path also carries a
-# screenshot or says why not.
+# the body its message, so both get the prose rule and no
+# claude.ai/code/session link, and the title must be a Conventional Commits
+# subject. Every body records the review loop, and one that touches a UI path
+# also carries a screenshot or says why not.
 #
 # Its own workflow rather than a step in format-test.yml because it reruns
 # when the title or body is edited, and rerunning the test suite for a typo in
