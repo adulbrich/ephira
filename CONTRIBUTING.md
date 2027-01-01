@@ -119,7 +119,8 @@ We follow the **Feature Branch Workflow**.
 4.  **Code Review:** the review loop below, then squash and merge, the only
     method GitHub allows here. The PR title becomes the commit subject on
     `main` and the PR body its message, so write the title as a Conventional
-    Commits subject; `pr-text` does not check that format.
+    Commits subject. `pr-text` checks it, except on Dependabot's PRs; nothing
+    checks an edit made in the merge dialog, so change the title on the PR.
     The branch is deleted on merge.
 
 ### The review loop
@@ -157,7 +158,7 @@ first column stops you locally; the last stops the merge.
 
 | Rule | Local (lefthook) | Claude Code hook | CI |
 | --- | --- | --- | --- |
-| Conventional subject; no emdash, emoji or session link in a commit message | `commit-msg` | `guard-git` reads the message first | `Checks` walks the PR's commits |
+| Conventional subject; no emdash, emoji or session link in a commit message | `commit-msg` | `guard-git` reads the message first | `Checks` walks the PR's commits; `pr-text` checks the title, which becomes the subject on `main` (both skip Dependabot's PRs) |
 | No emdash or emoji in tracked text | `pre-commit`, staged files | `after-edit`, the edited file | `Checks`: `npm run check:prose` |
 | No session link, emdash or emoji in PR, issue, review, comment or release text | (never sees it) | `guard-gh` refuses the command, body files included; it warns on a file it cannot read | `pr-text`, the PR title and body |
 | A UI change carries a screenshot, or a reason | | `guard-gh` warns | `pr-text` |
