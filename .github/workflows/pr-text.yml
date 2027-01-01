@@ -1,7 +1,8 @@
-# A merge commit carries the pull request title into main's history, and the
-# body is public, so both get the checks a commit gets: the prose rule and no
-# claude.ai/code/session link. Every body records the review loop, and one
-# that touches a UI path also carries a screenshot or says why not.
+# A squash merge makes the pull request title the commit subject on main and
+# the body its message, so both get the checks a commit gets: the prose rule,
+# no claude.ai/code/session link, and a Conventional Commits subject. Every
+# body records the review loop, and one that touches a UI path also carries a
+# screenshot or says why not.
 #
 # Its own workflow rather than a step in format-test.yml because it reruns
 # when the title or body is edited, and rerunning the test suite for a typo in
@@ -31,15 +32,20 @@ jobs:
         with:
           node-version-file: .nvmrc
       # Title and body arrive through env, never interpolated into the
-      # script, so a body is data and cannot become shell. The title is
-      # checked as prose, not as a commit subject: with merge commits it
-      # lands in the merge commit's body.
+      # script, so a body is data and cannot become shell.
       - name: Title and body
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BODY: ${{ github.event.pull_request.body }}
         run: |
           printf '%s\n\n%s\n' "$PR_TITLE" "$PR_BODY" | node scripts/check-prose.mjs --stdin --published
+      # The branch's own commits are checked in format-test.yml, but a squash
+      # discards their subjects; this is the one that reaches main.
+      - name: Title is a commit subject
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          printf '%s\n' "$PR_TITLE" | node scripts/check-commit-message.mjs --stdin
       # A screenshot for a UI change, and the review-loop record. The file
       # list comes from the API, paginated, so a large diff is not truncated.
       # The repository and PR number are set by GitHub, not typed by anyone,

@@ -4,10 +4,11 @@
  * `check-prose.mjs` (no emdash, no emoji, no session link) over the whole
  * message.
  *
- * One implementation, three callers. lefthook runs it at `commit-msg`, CI runs
- * it over every commit a pull request adds (`--range`), and the Claude Code
- * `guard-git` hook runs it on the text of a `git commit` before the commit
- * exists, so `--no-verify` does not get a bad message past an agent.
+ * One implementation, four callers. lefthook runs it at `commit-msg`, CI runs
+ * it over every commit a pull request adds (`--range`) and over the pull
+ * request's title, which a squash merge makes the subject on main, and the
+ * Claude Code `guard-git` hook runs it on the text of a `git commit` before the
+ * commit exists, so `--no-verify` does not get a bad message past an agent.
  *
  * Usage:
  *   node scripts/check-commit-message.mjs <file>          the COMMIT_EDITMSG path
@@ -51,8 +52,9 @@ const SUBJECT = new RegExp(
 /**
  * Subjects written by git, GitHub and Dependabot, which the rule does not
  * reach: the merge commits git and GitHub write, git's revert, and
- * Dependabot's capitalized "Bump". Autosquash markers are not exempt: with
- * merge commits, a `fixup!` commit would land on main as written.
+ * Dependabot's capitalized "Bump". Autosquash markers are not exempt: GitHub
+ * titles a one-commit pull request after its commit, and a squash merge lands
+ * that title on main as written.
  */
 const EXEMPT_SUBJECT =
   /^(?:Merge (?:branch|remote-tracking branch|commit|tag|pull request #\d+|[0-9a-f]{7,40} into) |Revert "|Reapply "|(?:chore|build)\(deps(?:-dev)?\): Bump )/;
@@ -116,8 +118,8 @@ function main(argv) {
   let failed = false;
 
   if (mode === "--range") {
-    // Merge commits are walked too: their subject is exempt, but their body
-    // carries the PR title, which the prose rule and the session link reach.
+    // Merge commits are walked too: their subject is exempt, but the prose
+    // rule and the session link still reach their body.
     for (const sha of gitLines(["log", "--format=%H", range])) {
       const message = execFileSync("git", ["log", "-1", "--format=%B", sha], {
         encoding: "utf8",
