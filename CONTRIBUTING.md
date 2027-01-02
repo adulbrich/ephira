@@ -94,8 +94,14 @@ We follow the **Feature Branch Workflow**.
 1.  **Create a Branch:**
     - Format: `type/feature-name`
     - Example: `feat/pregnancy-mode-ui` or `fix/calendar-bug`
-    - Name it right before opening the PR: renaming a PR's head branch
-      deletes the old ref, and GitHub closes the PR.
+    - `type` is one of the commit types below, and `feature-name` has no slash.
+      GitHub refuses a push to this repository that creates any other branch
+      (`dependabot/` names aside), so rename a generated name such as
+      `claude/...` before the first push: `git branch -m type/feature-name`.
+    - GitHub's Revert button cannot create its `revert-...` branch: revert
+      locally on a `fix/` branch instead.
+    - Do not rename a branch that has an open PR: that deletes the old ref, and
+      GitHub closes the PR.
 2.  **Commit Often:**
     - [Conventional Commits](https://www.conventionalcommits.org/) with a
       lowercase imperative subject: `fix(calendar): keep the open Section on close`.
@@ -110,13 +116,17 @@ We follow the **Feature Branch Workflow**.
       theme carries a screenshot or video of the change on a simulator, an
       emulator or a device (iOS and Android when the change is
       platform-specific), or the line `Screenshots: none, because <reason>`.
-4.  **Code Review:** the review loop below, then merge with a merge commit.
+4.  **Code Review:** the review loop below, then squash and merge, the only
+    method GitHub allows here. The PR title becomes the commit subject on
+    `main` and the PR body its message, so write the title as a Conventional
+    Commits subject. `pr-text` checks it, except on Dependabot's PRs; nothing
+    checks an edit made in the merge dialog, so change the title on the PR.
     The branch is deleted on merge.
 
 ### The review loop
 
-The ruleset requires no approving review while the project has one maintainer,
-and green CI is not a review, so this loop is the review. A teammate's review is
+The `main` ruleset requires no approving review while the project has one
+maintainer, and green CI is not a review, so this loop is the review. A teammate's review is
 welcome on top of it, never instead of it.
 
 Every PR runs three reviews against `origin/main`:
@@ -148,13 +158,14 @@ first column stops you locally; the last stops the merge.
 
 | Rule | Local (lefthook) | Claude Code hook | CI |
 | --- | --- | --- | --- |
-| Conventional subject; no emdash, emoji or session link in a commit message | `commit-msg` | `guard-git` reads the message first | `Checks` walks the PR's commits |
+| Conventional subject; no emdash, emoji or session link in a commit message | `commit-msg` | `guard-git` reads the message first | `Checks` walks the PR's commits; `pr-text` checks the title, which becomes the subject on `main` (both skip Dependabot's PRs) |
 | No emdash or emoji in tracked text | `pre-commit`, staged files | `after-edit`, the edited file | `Checks`: `npm run check:prose` |
 | No session link, emdash or emoji in PR, issue, review, comment or release text | (never sees it) | `guard-gh` refuses the command, body files included; it warns on a file it cannot read | `pr-text`, the PR title and body |
 | A UI change carries a screenshot, or a reason | | `guard-gh` warns | `pr-text` |
 | The PR body records the review loop's pass counts and last commit | | `guard-gh` warns | `pr-text` (the record, not the reviews) |
-| Stage by name; never commit on `main` | `pre-commit` branch check | `guard-git` | the ruleset refuses a push to `main` |
-| No force push at `main`, `reset --hard`, `clean -f`, `branch -D` | | `guard-git` | the ruleset refuses a force push |
+| Stage by name; never commit on `main` | `pre-commit` branch check | `guard-git` | the `main` ruleset refuses a push to `main` |
+| A new branch is named `type/feature-name` | | | the `Branch names` ruleset refuses to create any other here, `dependabot/` names aside |
+| No force push at `main`, `reset --hard`, `clean -f`, `branch -D` | | `guard-git` | the `main` ruleset refuses a force push |
 | Generated files, signing material and shipped migrations stay untouched | | `guard-edits` | |
 | No branch rename through the API (it closes the PR the branch heads) | | `guard-gh` | |
 | A migration's journal entry, `.sql` file, import and snapshot agree | `pre-commit`, when `drizzle/` is staged | | `Checks` |
